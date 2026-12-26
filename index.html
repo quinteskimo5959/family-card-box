@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Family card box</title>
-<meta name="claude:search" content="A trading card collection tracker and deck builder for a family. Each person has their own card box, loaded from a Sorted app CSV export, with full card text, prices and decks built only from cards they own. Red and white look with small type-colored cards. Also a deck checker, binder or card binder app.">
+<meta name="claude:search" content="A trading card collection tracker and deck builder for a family. Each person has their own card box, loaded from a Sorted app CSV export, with full card text, prices and decks built only from cards they own. Hot pink look with small type-colored cards. Also a deck checker, binder or card binder app.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex"><meta name="theme-color" content="#d2271c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Card Box">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#e0157f"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Card Box">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#171213);--ink:light-dark(#1d1516,#f7eeee);--soft:light-dark(#f6efee,#272021);--line:light-dark(#dfd2d1,#443839);--dim:light-dark(#665657,#bfaeae);--red:light-dark(#d2271c,#a81d14);--link:light-dark(#b51d13,#ff9a8f);--ok:light-dark(#19683a,#8fdcab)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#171213);--ink:light-dark(#1d1516,#f7eeee);--soft:light-dark(#f6efee,#272021);--line:light-dark(#dfd2d1,#443839);--dim:light-dark(#665657,#bfaeae);--pink:light-dark(#e0157f,#c80f6f);--link:light-dark(#b80d66,#ff8fc9);--ok:light-dark(#19683a,#8fdcab)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
@@ -16,16 +16,16 @@ h1,h2,h3{line-height:1.1;margin:0}h2{font-size:26px}h3{font-size:18px}p{margin:0
 button,input,select,textarea{font:inherit;color:inherit}
 input,select,textarea{width:100%;min-height:44px;padding:9px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
 .b{min-height:44px;padding:9px 16px;border-radius:22px;border:1.5px solid var(--line);background:var(--bg);font-weight:500;cursor:pointer}
-.b.go{background:var(--red);border-color:var(--red);color:#fff}
+.b.go{background:var(--pink);border-color:var(--pink);color:#fff}
 :focus-visible{outline:3px solid var(--link);outline-offset:2px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.dim{color:var(--dim)}a{color:var(--link)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <style>
-header{padding-top:calc(20px + env(safe-area-inset-top,0px))!important;background:var(--red);color:#fff;overflow:hidden}header h1{font-size:32px}
+header{padding-top:calc(20px + env(safe-area-inset-top,0px))!important;background:var(--pink);color:#fff;overflow:hidden}header h1{font-size:32px}
 header :focus-visible{outline-color:#fff}
 .tabs{display:flex;gap:8px;overflow-x:auto;padding:14px 0 6px}.tabs button{flex:none;min-height:44px;padding:8px 18px;border-radius:22px;border:1.5px solid #fff;background:none;color:#fff;font-weight:500;cursor:pointer}
-.tabs [aria-pressed=true]{background:#fff;color:#a81d14}
+.tabs [aria-pressed=true]{background:#fff;color:#b80d66}
 .top{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:10px}
 .sum b{display:block;font-size:46px;line-height:1.05}
 .fan{display:flex;justify-content:center;height:176px;padding-top:12px}.fan .c{width:122px;flex:none;margin:0 -16px;box-shadow:0 6px 0 #0003;transform-origin:50% 130%}
@@ -44,7 +44,7 @@ header :focus-visible{outline-color:#fff}
 <div class="top"><div class="sum" id="sum"><p>Opening your card box…</p></div><div class="fan" id="fan"></div></div>
 </div></header>
 <style>
-.seg{display:flex;gap:26px;border-bottom:1.5px solid var(--line);margin-bottom:18px}.seg button{background:none;border:0;border-bottom:4px solid transparent;padding:10px 2px;min-height:48px;font-size:18px;font-weight:700;cursor:pointer;color:var(--dim)}.seg [aria-selected=true]{color:var(--ink);border-color:var(--red)}
+.seg{display:flex;gap:26px;border-bottom:1.5px solid var(--line);margin-bottom:18px}.seg button{background:none;border:0;border-bottom:4px solid transparent;padding:10px 2px;min-height:48px;font-size:18px;font-weight:700;cursor:pointer;color:var(--dim)}.seg [aria-selected=true]{color:var(--ink);border-color:var(--pink)}
 .find{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.find input{grid-column:1/-1}@media(min-width:720px){.find{grid-template-columns:2fr 1fr 1fr}.find input{grid-column:auto}}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px 12px;margin:18px 0}@media(min-width:720px){.grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
 .empty{background:var(--soft);border-radius:14px;padding:26px 20px;margin:18px 0}.empty p{margin:6px 0 14px}
@@ -113,7 +113,7 @@ function check(d){const L=(d.cards||[]).map(r=>({r,c:info(r)})),o=[],n=count(d.c
  const leg={};for(const {r,c} of L)if(/^Legendary /.test(c.name)&&(c.t||[]).includes('Stadium'))(leg[c.name]=leg[c.name]||new Set).add(num(r.n));for(const [k,s] of Object.entries(leg))o.push(s.size>1?[1,k+' has both halves']:[0,k+' is missing its other half']);
  const own={};for(const r of rows(d.person))own[key(r)]=r.q;const u=used(d.person),sh=[...new Set((d.cards||[]).filter(r=>(u[key(r)]||0)>(own[key(r)]||0)).map(r=>info(r).name))];o.push(sh.length?[0,'Not enough copies in the box: '+sh.join(', ')]:[1,'Every card is in the box']);
  const g={P:0,T:0,E:0};for(const {r,c} of L)g[c.s in g?c.s:'T']+=r.q;return {o,n,g}}
-const bar=g=>`<div class="bar">${[['P','#d2271c'],['T','#0d7377'],['E','#96700a']].map(([k,c])=>`<i style="width:${Math.min(100,g[k]/.6)}%;background:${c}"></i>`).join('')}</div><p class="dim" style="margin-top:6px">${g.P} Pokémon, ${g.T} Trainers, ${g.E} Energy</p>`;
+const bar=g=>`<div class="bar">${[['P','#e0157f'],['T','#0d7377'],['E','#96700a']].map(([k,c])=>`<i style="width:${Math.min(100,g[k]/.6)}%;background:${c}"></i>`).join('')}</div><p class="dim" style="margin-top:6px">${g.P} Pokémon, ${g.T} Trainers, ${g.E} Energy</p>`;
 function head(){const P=Object.entries(S.people).sort((a,b)=>(a[1].order||0)-(b[1].order||0));if(!S.people[who])who=P[0]?.[0]||null;
  $('people').innerHTML=P.map(([i,p])=>`<button data-who="${E(i)}" aria-pressed="${i===who}">${E(p.name)}</button>`).join('')+'<button data-do="addPerson">+ Add person</button>';
  if(!who){$('sum').innerHTML='<p>Add the first person to start a box.</p>';$('fan').innerHTML='';return}
