@@ -1,1 +1,12 @@
-# family-card-box
+# Family card box
+
+A family trading card tracker and deck builder. It runs as a plain web page, so GitHub Pages can host it with nothing to install.
+
+- `index.html`: the app
+- `store.js`: saves cards on each device
+- `family.json`: the cards a new device starts with
+- `data/`: card details by set
+
+Card details come from [pokemon-tcg-data](https://github.com/PokemonTCG/pokemon-tcg-data) and [TCGdex](https://github.com/tcgdex/cards-database). Card pictures load from images.pokemontcg.io and images.scrydex.com and are not stored here.
+
+This is an unofficial family project. It is not affiliated with or endorsed by Nintendo, Creatures, GAME FREAK or The Pokémon Company.

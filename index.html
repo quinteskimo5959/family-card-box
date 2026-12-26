@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Family card box</title>
+<meta name="claude:search" content="A trading card collection tracker and deck builder for a family. Each person has their own card box, loaded from a Sorted app CSV export, with full card text, prices and decks built only from cards they own. Red and white look with small type-colored cards. Also a deck checker, binder or card binder app.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#d2271c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Card Box">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#171213);--ink:light-dark(#1d1516,#f7eeee);--soft:light-dark(#f6efee,#272021);--line:light-dark(#dfd2d1,#443839);--dim:light-dark(#665657,#bfaeae);--red:light-dark(#d2271c,#a81d14);--link:light-dark(#b51d13,#ff9a8f);--ok:light-dark(#19683a,#8fdcab)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0}h2{font-size:26px}h3{font-size:18px}p{margin:0}
+.band{padding:20px max(4vw,16px)}.in{max-width:1180px;margin:auto}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{width:100%;min-height:44px;padding:9px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
+.b{min-height:44px;padding:9px 16px;border-radius:22px;border:1.5px solid var(--line);background:var(--bg);font-weight:500;cursor:pointer}
+.b.go{background:var(--red);border-color:var(--red);color:#fff}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.dim{color:var(--dim)}a{color:var(--link)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{padding-top:calc(20px + env(safe-area-inset-top,0px))!important;background:var(--red);color:#fff;overflow:hidden}header h1{font-size:32px}
+header :focus-visible{outline-color:#fff}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:14px 0 6px}.tabs button{flex:none;min-height:44px;padding:8px 18px;border-radius:22px;border:1.5px solid #fff;background:none;color:#fff;font-weight:500;cursor:pointer}
+.tabs [aria-pressed=true]{background:#fff;color:#a81d14}
+.top{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:10px}
+.sum b{display:block;font-size:46px;line-height:1.05}
+.fan{display:flex;justify-content:center;height:176px;padding-top:12px}.fan .c{width:122px;flex:none;margin:0 -16px;box-shadow:0 6px 0 #0003;transform-origin:50% 130%}
+@media(max-width:479px){.fan{height:148px}.fan .c{width:100px;margin:0 -9px}}
+@media(min-width:720px){.top{grid-template-columns:minmax(0,4fr) minmax(0,6fr);align-items:center}}
+.c{--t:#8d8484;display:flex;flex-direction:column;text-align:left;aspect-ratio:5/7;padding:7px;border:0;border-radius:11px;background:var(--t);color:#fff;cursor:pointer;position:relative;font-size:13px;line-height:1.15}
+.c .nm{display:flex;justify-content:space-between;gap:4px;font-weight:700}.c .nm{font-size:12px}.c .nm span:first-child{overflow-wrap:break-word;min-width:0}.c .nm span:last-child{flex:none}
+.c .pic{flex:1;margin:5px 0;border-radius:6px;background:#ffffff2e;display:grid;place-items:center;overflow:hidden}.c svg{width:56%;height:80%;fill:#fff}
+.c .ft{display:flex;justify-content:space-between;gap:4px}.c .q{position:absolute;right:-4px;top:-6px;background:#1d1516;color:#fff;border-radius:12px;padding:3px 8px;font-weight:700}
+.c .im{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:11px}.c .im~.pr{display:block}.c .pr{display:none;position:absolute;left:5px;bottom:5px;background:#1d1516e6;color:#fff;border-radius:9px;padding:3px 7px;font-weight:700}.c .rv{background:#7a3f8f}.big{display:block;width:min(100%,320px);aspect-ratio:5/7;object-fit:contain;margin:14px auto;border-radius:14px}
+.c.rev{background:linear-gradient(125deg,var(--t) 35%,color-mix(in srgb,var(--t) 65%,#fff) 50%,var(--t) 65%)}
+</style>
+<header class="band"><div class="in">
+<h1>Family card box</h1>
+<div class="tabs" id="people" role="group" aria-label="Whose cards"></div>
+<div class="top"><div class="sum" id="sum"><p>Opening your card box…</p></div><div class="fan" id="fan"></div></div>
+</div></header>
+<style>
+.seg{display:flex;gap:26px;border-bottom:1.5px solid var(--line);margin-bottom:18px}.seg button{background:none;border:0;border-bottom:4px solid transparent;padding:10px 2px;min-height:48px;font-size:18px;font-weight:700;cursor:pointer;color:var(--dim)}.seg [aria-selected=true]{color:var(--ink);border-color:var(--red)}
+.find{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.find input{grid-column:1/-1}@media(min-width:720px){.find{grid-template-columns:2fr 1fr 1fr}.find input{grid-column:auto}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px 12px;margin:18px 0}@media(min-width:720px){.grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
+.empty{background:var(--soft);border-radius:14px;padding:26px 20px;margin:18px 0}.empty p{margin:6px 0 14px}
+.dk{display:block;width:100%;text-align:left;background:var(--soft);border:0;border-radius:14px;padding:16px;margin:10px 0;cursor:pointer}.dk b{font-size:19px}
+.bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line);margin-top:10px}.bar i{display:block}
+.chk{list-style:none;padding:0;margin:14px 0}.chk li{padding:7px 0 7px 30px;position:relative}.chk li::before{content:"✓";position:absolute;left:4px;font-weight:700;color:var(--ok)}.chk .no::before{content:"!";color:var(--link)}
+.ln{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:4px 0}
+.ln .t{background:none;border:0;text-align:left;min-height:44px;padding:4px 0 4px 14px;cursor:pointer;border-left:7px solid var(--t,#888)}.ln small{display:block;color:var(--dim);font-size:13px}
+.st{display:flex;align-items:center}.st button{width:44px;height:44px;border-radius:22px;border:1.5px solid var(--line);background:var(--bg);font-size:20px;cursor:pointer}.st button:disabled{opacity:.3}.st b{width:34px;text-align:center}
+.two{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}@media(min-width:860px){.two{grid-template-columns:1fr 1fr}}
+.two h3{margin:20px 0 4px}
+dialog{width:min(560px,calc(100vw - 24px));max-height:88vh;border:0;border-radius:18px;padding:20px;background:var(--bg);color:var(--ink);overflow:auto}dialog::backdrop{background:#000a}
+dialog h2{padding-right:52px}.x{position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:22px;border:0;background:var(--soft);font-size:22px;cursor:pointer}
+.pip{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--t);color:#fff;font-size:12px;font-weight:700;margin-right:3px}
+.at{border-top:1px solid var(--line);padding:11px 0}.at .h{display:flex;justify-content:space-between;gap:10px;font-weight:700}
+.fld{display:block;margin:14px 0}.fld>span{display:block;font-weight:500;margin-bottom:4px}.ck{display:flex;gap:10px;align-items:center;min-height:44px}.ck input{width:22px;min-height:22px;height:22px;flex:none}
+#toast{position:fixed;left:16px;right:16px;bottom:18px;margin:auto;max-width:460px;background:#1d1516;color:#fff;padding:13px 18px;border-radius:14px;z-index:9;border:1px solid #ffffff44}
+</style>
+<main class="band"><div class="in">
+<div class="seg" role="tablist"><button role="tab" id="tCards" data-view="cards">Cards</button><button role="tab" id="tDecks" data-view="decks">Decks</button></div>
+<section id="cards">
+ <div class="row"><button class="b go" data-do="import">Load a Sorted file</button><button class="b" data-do="editPerson">Edit person</button><button class="b" data-do="copies">Move to another device</button></div>
+ <div class="find"><input id="q" type="search" placeholder="Search name, number or attack text" aria-label="Search cards"><select id="ft" aria-label="Type"><option value="">All types</option></select><select id="so" aria-label="Sort"><option value="v">Highest price</option><option value="n">Name</option><option value="u">Set number</option><option value="q">Most copies</option></select></div>
+ <p id="cnt" class="dim"></p><div id="grid" class="grid"></div><button class="b" id="more" data-do="more">Show more</button>
+</section>
+<section id="decks" hidden>
+ <div id="deckList"></div>
+ <div id="deck" hidden>
+  <div class="row"><button class="b" data-do="closeDeck">All decks</button><button class="b" data-do="hand">Practice hand</button><button class="b" data-do="copy">Copy list</button><button class="b" data-do="delDeck">Delete</button></div>
+  <label class="fld"><span>Deck name</span><input id="dname" maxlength="60"></label>
+  <div id="dstat"></div>
+  <label class="fld"><span>How to play it</span><textarea id="dnote" rows="5" maxlength="2000"></textarea></label>
+  <div class="two"><div><h2>In the deck</h2><div id="din"></div></div>
+  <div><h2>Add from the box</h2><div class="find" style="grid-template-columns:1fr"><input id="aq" type="search" placeholder="Search cards that are free" aria-label="Search free cards"></div><div id="dadd"></div></div></div>
+ </div>
+</section>
+</div></main>
+<dialog id="dlg" aria-labelledby="dt"></dialog><div id="toast" role="status" hidden></div>
+<script src="store.js"></script>
+<script>{
+const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const TY={G:['Grass','#2f7d32'],R:['Fire','#c8441b'],W:['Water','#1c6fb5'],L:['Lightning','#96700a'],P:['Psychic','#87419b'],F:['Fighting','#9a4a26'],D:['Darkness','#38404f'],M:['Metal','#5d6e78'],N:['Dragon','#7a6a1f'],Y:['Fairy','#b8467f'],C:['Colorless','#77706c'],T:['Trainer','#0d7377']};
+const IC={G:'M50 92C10 70 14 30 78 10c8 50-4 74-28 82zM50 92L62 40',R:'M52 6c6 22 30 30 28 56A30 30 0 0 1 20 62c0-16 12-20 14-34 10 6 12 14 12 20 8-10 10-24 6-42z',W:'M50 6c18 26 30 38 30 56a30 30 0 0 1-60 0C20 44 32 32 50 6z',L:'M60 4L18 56h26l-8 40 46-56H54z',P:'M50 20C24 20 6 50 6 50s18 30 44 30 44-30 44-30-18-30-44-30zm0 14a16 16 0 1 1 0 32 16 16 0 0 1 0-32z',F:'M4 84L36 26l16 26 12-16 32 48z',D:'M66 10a42 42 0 1 0 24 62A36 36 0 0 1 66 10z',M:'M50 6l38 22v44L50 94 12 72V28zm0 26L32 42v18l18 10 18-10V42z',N:'M50 4l34 46-34 46-34-46zM50 30L36 50l14 20 14-20z',Y:'M50 6l10 34 34 10-34 10-10 34-10-34L6 50l34-10z',C:'M50 6l13 29 31 4-23 21 6 32-27-16-27 16 6-32L6 39l31-4z',T:'M30 8h40v14h16v70H14V22h16zm8 8v6h24v-6zM26 40v8h48v-8zm0 18v8h34v-8z'};
+const S={people:{},boxes:{},decks:{}};let who=null,view='cards',deck=null,limit=60,db=null,ready=0,sets=null;const lib={},pend={};
+const money=n=>'$'+(+n||0).toFixed(2),num=n=>String(n??'').replace(/^0+(?=.)/,''),key=r=>r.c+'|'+num(r.n)+'|'+r.p;
+let tt;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,4500)};
+/* card library: loads only the sets this family owns */
+const plain=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
+async function loadSets(codes){try{if(!sets)sets=await (await fetch('data/sets.json')).json();
+ const need=sets.filter(s=>codes.has(s.code)&&!lib[s.id]);await Promise.all(need.map(async s=>{const d=await (await fetch('data/'+s.id+'.json')).json(),m={};for(const c of d){c.set=s.name;m[num(c.n)]=c}lib[s.id]=m}));return need.length}catch(e){toast('Card details could not load. Your list still works.');return 0}}
+function info(r){const n=num(String(r.n).split('/')[0]);let hit=null;if(sets)for(const s of sets)if(s.code===r.c&&lib[s.id]){const c=lib[s.id][n];if(c){if(plain(c.name).slice(0,5)===plain(r.nm).slice(0,5))return c;hit=hit||c}}
+ if(hit&&(/^Basic \{/.test(r.nm)||sets.filter(s=>s.code===r.c).length===1))return hit;return {name:r.nm,s:/Energy/.test(r.nm)?'E':'?',t:/^Basic.*Energy/.test(r.nm)?['Basic']:[],set:r.sn,n:r.n,un:1}}
+const tcode=c=>c.s==='T'?'T':(c.ty||'C')[0],col=c=>(TY[tcode(c)]||TY.C)[1];
+const rows=p=>(S.boxes[p]?.rows||[]),mine=()=>Object.entries(S.decks).filter(([,d])=>d.person===who);
+function used(p,skip){const u={};for(const [i,d] of Object.entries(S.decks))if(d.person===p&&i!==skip)for(const r of d.cards||[])u[key(r)]=(u[key(r)]||0)+r.q;return u}
+const count=a=>a.reduce((n,r)=>n+r.q,0);
+function mini(r,q){const c=info(r),a=(c.at||[]).at(-1);return `<button class="c${/Reverse/.test(r.p)?' rev':''}" style="--t:${col(c)}" data-card="${E(key(r))}" aria-label="${E(c.name)}, ${q||r.q} owned"><span class="nm"><span>${E(c.name)}</span><span>${E(c.hp||'')}</span></span><span class="pic"><svg viewBox="0 0 100 100" aria-hidden="true"><path fill-rule="evenodd" d="${IC[tcode(c)]||IC.C}"/></svg></span><span class="ft"><span>${E(r.c)} ${E(num(r.n))}</span><span>${money(r.v)}</span></span>${pic(c)?`<img class="im" loading="lazy" alt="" src="${E(pic(c,1))}">`:''}${pic(c)?`<span class="pr">${money(r.v)}</span>`:''}${r.q>1?`<span class="q">×${+r.q}</span>`:''}</button>`}
+function pic(c,small){const u=c.img||'';if(!/^https:\/\/images\.(scrydex\.com|pokemontcg\.io)\//.test(u))return '';return small?u.replace(/\/large$/,'/small').replace(/_hires\.png$/,'.png'):u}
+/* deck rules */
+function check(d){const L=(d.cards||[]).map(r=>({r,c:info(r)})),o=[],n=count(d.cards||[]);
+ o.push(n===60?[1,'Exactly 60 cards']:[0,n<60?`Needs ${60-n} more to reach 60`:`${n-60} over the 60 limit`]);
+ const by={};for(const {r,c} of L)if(!(c.s==='E'&&(c.t||[]).includes('Basic')))by[c.name]=(by[c.name]||0)+r.q;
+ const over=Object.entries(by).filter(([k,q])=>q>4&&k!=='Arceus');o.push(over.length?[0,'More than 4 copies: '+over.map(x=>x[0]).join(', ')]:[1,'No card has more than 4 copies']);
+ const P=L.filter(x=>x.c.s==='P'),ba=P.filter(x=>(x.c.t||[]).includes('Basic')).reduce((a,x)=>a+x.r.q,0);o.push(ba?[1,ba+' Basic Pokémon to start with']:[0,'Needs at least one Basic Pokémon']);
+ const names=new Set(L.map(x=>x.c.name)),lone=[...new Set(P.filter(x=>x.c.ev&&!names.has(x.c.ev)).map(x=>`${x.c.name} needs ${x.c.ev}`))];if(lone.length)o.push([0,lone.join('. ')]);
+ const leg={};for(const {r,c} of L)if(/^Legendary /.test(c.name)&&(c.t||[]).includes('Stadium'))(leg[c.name]=leg[c.name]||new Set).add(num(r.n));for(const [k,s] of Object.entries(leg))o.push(s.size>1?[1,k+' has both halves']:[0,k+' is missing its other half']);
+ const own={};for(const r of rows(d.person))own[key(r)]=r.q;const u=used(d.person),sh=[...new Set((d.cards||[]).filter(r=>(u[key(r)]||0)>(own[key(r)]||0)).map(r=>info(r).name))];o.push(sh.length?[0,'Not enough copies in the box: '+sh.join(', ')]:[1,'Every card is in the box']);
+ const g={P:0,T:0,E:0};for(const {r,c} of L)g[c.s in g?c.s:'T']+=r.q;return {o,n,g}}
+const bar=g=>`<div class="bar">${[['P','#d2271c'],['T','#0d7377'],['E','#96700a']].map(([k,c])=>`<i style="width:${Math.min(100,g[k]/.6)}%;background:${c}"></i>`).join('')}</div><p class="dim" style="margin-top:6px">${g.P} Pokémon, ${g.T} Trainers, ${g.E} Energy</p>`;
+function head(){const P=Object.entries(S.people).sort((a,b)=>(a[1].order||0)-(b[1].order||0));if(!S.people[who])who=P[0]?.[0]||null;
+ $('people').innerHTML=P.map(([i,p])=>`<button data-who="${E(i)}" aria-pressed="${i===who}">${E(p.name)}</button>`).join('')+'<button data-do="addPerson">+ Add person</button>';
+ if(!who){$('sum').innerHTML='<p>Add the first person to start a box.</p>';$('fan').innerHTML='';return}
+ const R=rows(who),v=R.reduce((a,r)=>a+r.q*r.v,0),dt=S.boxes[who]?.date;
+ $('sum').innerHTML=R.length?`<b>${money(v)}</b><p>${count(R)} cards, ${mine().length} ${mine().length===1?'deck':'decks'}${dt?`. Prices from ${E(dt)}`:''}</p>`:`<b>${E(S.people[who].name)}</b><p>No cards yet. Load a Sorted file to fill this box.</p>`;
+ const top=[...R].sort((a,b)=>b.v-a.v).slice(0,4);$('fan').innerHTML=top.map(r=>mini(r)).join('');[...$('fan').children].forEach((e,i,a)=>{e.style.transform=`rotate(${(i-(a.length-1)/2)*7}deg)`})}
+function cards(){const R=rows(who),q=$('q').value.trim().toLowerCase(),f=$('ft').value,s=$('so').value;
+ const L=R.map(r=>({r,c:info(r)})).filter(({r,c})=>(!f||(f==='E'?c.s==='E':f===tcode(c)&&c.s!=='E'))&&(!q||(c.name+' '+r.nm+' '+r.c+' '+num(r.n)+' '+JSON.stringify([c.at,c.ab,c.ru])).toLowerCase().includes(q)));
+ L.sort((a,b)=>s==='v'?b.r.v-a.r.v:s==='n'?a.c.name.localeCompare(b.c.name):s==='q'?b.r.q-a.r.q:(a.r.c.localeCompare(b.r.c)||parseInt(num(a.r.n))-parseInt(num(b.r.n))));
+ $('cnt').textContent=R.length?`${count(L.map(x=>x.r))} cards shown. Tap one for its full text.`:'';
+ $('grid').innerHTML=L.slice(0,limit).map(x=>mini(x.r)).join('');$('more').hidden=L.length<=limit}
+function decks(){const o=deck&&S.decks[deck];$('deckList').hidden=!!o;$('deck').hidden=!o;
+ if(!o){deck=null;const M=mine();$('deckList').innerHTML='<div class="row"><button class="b go" data-do="newDeck">New deck</button></div>'+(M.length?M.map(([i,d])=>{const k=check(d),bad=k.o.filter(x=>!x[0]).length;return `<button class="dk" data-deck="${E(i)}"><b>${E(d.name)}</b><br>${k.n} of 60 cards, ${bad?bad+(bad>1?' things':' thing')+' to fix':'ready to play'}${bar(k.g)}</button>`}).join(''):'<div class="empty"><h3>No decks yet</h3><p>Start one and add cards from this box.</p></div>');return}
+ const A=document.activeElement;if(A!==$('dname'))$('dname').value=o.name||'';if(A!==$('dnote'))$('dnote').value=o.notes||'';
+ const k=check(o);$('dstat').innerHTML=`<h2>${k.n} of 60</h2>${bar(k.g)}<ul class="chk">${k.o.map(([g,t])=>`<li class="${g?'':'no'}">${E(t)}</li>`).join('')}</ul>`;
+ const G={P:'Pokémon',T:'Trainers',E:'Energy'},u=used(who),own={};for(const r of rows(who))own[key(r)]=r.q;const L=(o.cards||[]).map(r=>({r,c:info(r)}));
+ $('din').innerHTML=Object.entries(G).map(([g,t])=>{const X=L.filter(x=>(x.c.s in G?x.c.s:'T')===g).sort((a,b)=>tcode(a.c).localeCompare(tcode(b.c))||a.c.name.localeCompare(b.c.name));return X.length?`<h3>${t} (${count(X.map(x=>x.r))})</h3>`+X.map(x=>line(x.r,x.c,x.r.q,(own[key(x.r)]||0)-(u[key(x.r)]||0))).join(''):''}).join('')||'<p class="dim">Empty. Add cards from the box.</p>';adds()}
+const line=(r,c,q,free)=>`<div class="ln"><button class="t" style="--t:${col(c)}" data-card="${E(key(r))}">${E(c.name)}<small>${E(r.c)} ${E(num(r.n))}${/Reverse/.test(r.p)?', reverse holo':''}${free>0?`, ${free} free`:''}</small></button><span class="st"><button data-q="-1" data-k="${E(key(r))}" aria-label="Remove one ${E(c.name)}" ${q?'':'disabled'}>−</button><b>${q}</b><button data-q="1" data-k="${E(key(r))}" aria-label="Add one ${E(c.name)}" ${free>0?'':'disabled'}>+</button></span></div>`;
+function adds(){const o=S.decks[deck];if(!o)return;const u=used(who),q=$('aq').value.trim().toLowerCase(),inn={};for(const r of o.cards||[])inn[key(r)]=r.q;
+ const L=rows(who).map(r=>({r,c:info(r),f:r.q-(u[key(r)]||0)})).filter(x=>x.f>0&&!inn[key(x.r)]&&(!q||(x.c.name+' '+JSON.stringify([x.c.at,x.c.ab,x.c.ru])+(TY[tcode(x.c)]||[''])[0]).toLowerCase().includes(q))).sort((a,b)=>tcode(a.c).localeCompare(tcode(b.c))||a.c.name.localeCompare(b.c.name));
+ $('dadd').innerHTML=L.slice(0,60).map(x=>line(x.r,x.c,0,x.f)).join('')+(L.length>60?`<p class="dim">${L.length-60} more. Search to narrow it down.</p>`:'')||'<p class="dim">No free cards match.</p>'}
+function draw(){head();for(const [v,b] of [['cards','tCards'],['decks','tDecks']]){$(v).hidden=v!==view;$(b).setAttribute('aria-selected',v===view)}view==='cards'?cards():decks()}
+/* saving: one write at a time per document */
+async function save(path,data){if(!db)return toast('Not saved. This device is blocking storage.');const p=pend[path]=pend[path]||{};p.next=data;if(p.busy)return;p.busy=1;try{while('next' in p){const d=p.next;delete p.next;d===null?await db.doc(path).delete():await db.doc(path).set(d)}}catch(e){toast('That change did not save. Check your connection and try again.')}finally{delete pend[path]}}
+const put=(col,id,d)=>{const m={people:S.people,boxes:S.boxes,decks:S.decks}[col];if(d===null)delete m[id];else m[id]=d;return save(col+'/'+id,d)};
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const D=$('dlg'),open=h=>{D.innerHTML='<button class="x" data-do="shut" aria-label="Close">×</button>'+h;if(!D.open)D.showModal();D.scrollTop=0};
+const pip=t=>`<span class="pip" style="--t:${(TY[t]||TY.C)[1]}" title="${(TY[t]||TY.C)[0]}">${t==='C'?'★':t}</span>`,pips=s=>[...(s||'')].map(pip).join('');
+function show(k){const r=rows(who).find(x=>key(x)===k)||(S.decks[deck]?.cards||[]).find(x=>key(x)===k);if(!r)return;const c=info(r),same=rows(who).filter(x=>x.c===r.c&&num(x.n)===num(r.n)),inD=mine().filter(([,d])=>(d.cards||[]).some(x=>key(x)===k));
+ const img=pic(c);
+ open(`<h2 id="dt">${E(c.name)}</h2><p class="dim">${[(c.t||[]).join(', '),c.ty&&(TY[c.ty[0]]||[])[0],c.hp&&c.hp+' HP',c.ev&&'Evolves from '+c.ev].filter(Boolean).map(E).join(' · ')}</p>${img?`<img class="big" alt="Picture of ${E(c.name)}" src="${E(img)}">`:''}
+ ${(c.ab||[]).map(a=>`<div class="at"><div class="h"><span>Ability: ${E(a.n)}</span></div><p>${E(a.x)}</p></div>`).join('')}${(c.at||[]).map(a=>`<div class="at"><div class="h"><span>${a.c?pips(a.c):'<span class="dim">Free </span>'} ${E(a.n)}</span><span>${E(a.d||'')}</span></div>${a.x?`<p>${E(a.x)}</p>`:''}</div>`).join('')}
+ ${(c.ru||[]).length?`<div class="at">${c.ru.map(x=>`<p>${E(x)}</p>`).join('')}</div>`:''}${c.un?'<div class="at"><p>No card text found for this one, so only the details from Sorted are shown.</p></div>':''}
+ ${c.s==='P'&&!c.un?`<div class="at row"><span>Weakness ${c.w?pip(c.w[0])+E(c.w.slice(1)):'none'}</span><span>Resistance ${c.r?pip(c.r[0])+E(c.r.slice(1)):'none'}</span><span>Retreat ${c.rc?pips('C'.repeat(c.rc)):'free'}</span></div>`:''}
+ <div class="at"><p>${E(c.set||r.sn||r.c)}, number ${E(r.n)}${c.ra?', '+E(c.ra):''}${c.ar?'. Art by '+E(c.ar):''}</p>${same.map(x=>`<p><b>${x.q} ${x.p==='Normal'?'standard':E(x.p.toLowerCase())}</b> at ${money(x.v)} each</p>`).join('')}${inD.length?`<p>In ${inD.map(([,d])=>E(d.name)).join(', ')}</p>`:''}</div>`)}
+/* Sorted CSV */
+function csv(t){const o=[];let r=[],f='',q=0;t=t.replace(/^\ufeff/,'');for(let i=0;i<t.length;i++){const h=t[i];if(q){if(h==='"'){if(t[i+1]==='"'){f+='"';i++}else q=0}else f+=h}else if(h==='"')q=1;else if(h===','){r.push(f);f=''}else if(h==='\n'){r.push(f);o.push(r);r=[];f=''}else if(h!=='\r')f+=h}if(f||r.length){r.push(f);o.push(r)}return o}
+function parse(t){const R=csv(t),h=R.findIndex(r=>r.includes('Card Name')&&r.includes('Quantity'));if(h<0)return null;const H=R[h],g=(r,n)=>r[H.indexOf(n)]??'',pi=H.findIndex(x=>/^Current Price/.test(x));
+ return R.slice(h+1).filter(r=>r.length>5&&g(r,'Card Name')).map(r=>({list:(g(r,'List Type')||'List')+': '+(g(r,'List Name')||'All cards'),game:g(r,'Collection'),c:g(r,'Set Code').toUpperCase(),sn:g(r,'Set Name'),n:g(r,'Card Number'),nm:g(r,'Card Name'),p:g(r,'Printing')||'Normal',q:Math.max(1,parseInt(g(r,'Quantity'))||1),v:parseFloat(r[pi])||0}))}
+function merge(L){const m={};for(const r of L){const k=key(r);if(m[k]){m[k].q+=r.q;m[k].v=r.v}else m[k]={c:r.c,sn:r.sn,n:r.n,nm:r.nm,p:r.p,q:r.q,v:r.v}}return Object.values(m)}
+let inc=[];
+function importUI(){inc=[];open(`<h2 id="dt">Load cards for ${E(S.people[who].name)}</h2><p style="margin-top:8px">In Sorted, export this person's folder and any decks as CSV, then pick the files here.</p><label class="fld"><span>CSV files</span><input type="file" id="file" multiple accept=".csv,text/csv,text/plain,text/comma-separated-values"></label><div id="inc"></div>`)}
+async function readFiles(fs){inc=[];const bad=[];for(const f of fs){const r=parse(await f.text());r?inc.push(...r):bad.push(f.name)}inc=inc.filter(r=>!r.game||r.game==='pok');
+ const by={};for(const r of inc)by[r.list]=(by[r.list]||0)+r.q;const L=Object.entries(by),has=rows(who).length;
+ $('inc').innerHTML=(bad.length?`<p>Not a Sorted export: ${bad.map(E).join(', ')}</p>`:'')+(L.length?`${L.map(([n,q],i)=>`<label class="ck"><input type="checkbox" checked data-list="${i}"><span>${E(n)} (${q} cards)</span></label>`).join('')}<p class="dim">Untick a deck you imported into Sorted as a list. Its cards would be counted twice.</p>${has?`<label class="fld"><span>This box already has ${count(rows(who))} cards</span><select id="mode"><option value="r">Replace them with these</option><option value="a">Add these to them</option></select></label>`:''}<button class="b go" data-do="doImport">Save to the box</button>`:bad.length?'':'<p>No Pokémon cards found in that file.</p>');inc.lists=L.map(x=>x[0])}
+async function doImport(){const on=new Set([...D.querySelectorAll('[data-list]:checked')].map(e=>inc.lists[e.dataset.list]));let L=inc.filter(r=>on.has(r.list));if(!L.length)return toast('Tick at least one list.');if($('mode')?.value==='a')L=[...rows(who),...L];
+ const R=merge(L);if(JSON.stringify(R).length>240000)return toast('That is too many different cards for one box. Load fewer lists at a time.');D.close();put('boxes',who,{rows:R,date:new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})});toast(count(R)+' cards saved.');await libs();draw()}
+const libs=()=>loadSets(new Set([...Object.values(S.boxes).flatMap(b=>(b.rows||[]).map(r=>r.c)),...Object.values(S.decks).flatMap(d=>(d.cards||[]).map(r=>r.c))]));
+function step(k,n){const d=structuredClone(S.decks[deck]);d.cards=d.cards||[];let r=d.cards.find(x=>key(x)===k);if(!r){const o=rows(who).find(x=>key(x)===k);if(!o)return;r={c:o.c,sn:o.sn,n:o.n,nm:o.nm,p:o.p,q:0};d.cards.push(r)}r.q+=n;d.cards=d.cards.filter(x=>x.q>0);put('decks',deck,d);decks()}
+function hand(){const o=S.decks[deck],P=[];for(const r of o.cards||[])for(let i=0;i<r.q;i++)P.push(r);if(P.length<7)return toast('Add at least 7 cards first.');if(!P.some(r=>{const c=info(r);return c.s==='P'&&(c.t||[]).includes('Basic')}))return toast('Add a Basic Pokémon first.');
+ let m=0,H;do{for(let i=P.length-1;i;i--){const j=Math.floor(Math.random()*(i+1));[P[i],P[j]]=[P[j],P[i]]}H=P.slice(0,7);if(H.some(r=>{const c=info(r);return c.s==='P'&&(c.t||[]).includes('Basic')}))break;m++}while(m<200);
+ open(`<h2 id="dt">Practice hand</h2><p class="dim" style="margin-top:6px">${m?`Drew again ${m} ${m>1?'times':'time'} because there was no Basic Pokémon.`:'Seven cards, with a Basic Pokémon to start.'}</p><div class="grid">${H.map(r=>mini({...r,v:rows(who).find(x=>key(x)===key(r))?.v||0,q:1})).join('')}</div><button class="b go" data-do="hand">Draw another</button>`)}
+const listText=o=>{const G={P:'Pokémon',T:'Trainer',E:'Energy'};return o.name+'\n'+Object.entries(G).map(([g,t])=>{const X=(o.cards||[]).filter(r=>{const s=info(r).s;return (s in G?s:'T')===g});return X.length?`\n${t}: ${count(X)}\n`+X.map(r=>`${r.q} ${info(r).name} ${r.c} ${num(r.n)}`).join('\n')+'\n':''}).join('')};
+/* moving cards between devices */
+async function saveCopy(all){const f=(o,t)=>Object.fromEntries(Object.entries(o).filter(t)),d={app:'family-card-box',people:f(S.people,([i])=>all||i===who),boxes:f(S.boxes,([i])=>all||i===who),decks:f(S.decks,([,x])=>all||x.person===who)};
+ const nm=(all?'Family':String(S.people[who]?.name||'').replace(/[^\p{L}\p{N} _-]/gu,'')||'Person')+' card box.json',F=new File([JSON.stringify(d)],nm,{type:'application/json'});
+ if(navigator.canShare?.({files:[F]}))try{await navigator.share({files:[F]});return}catch(e){if(e.name==='AbortError')return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(F);a.download=nm;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}
+async function loadCopy(file){let d;try{d=JSON.parse(await file.text())}catch(e){}if(d?.app!=='family-card-box'||!d.people)return toast('That is not a card box copy.');
+ const P=Object.entries(d.people).filter(([i,p])=>/^[\w-]+$/.test(i)&&p?.name);if(!P.length)return toast('That copy has no one in it.');
+ for(const [i,p] of P){for(const [k,x] of Object.entries(S.decks))if(x.person===i&&!d.decks?.[k])put('decks',k,null);put('people',i,p);const b=d.boxes?.[i];if(Array.isArray(b?.rows))put('boxes',i,b)}
+ for(const [k,x] of Object.entries(d.decks||{}))if(/^[\w-]+$/.test(k)&&d.people[x?.person]&&Array.isArray(x.cards))put('decks',k,x);
+ who=P[0][0];deck=null;D.close();await libs();draw();toast('Loaded '+P.map(([,p])=>p.name).join(', ')+'.')}
+const ACT={copies:()=>open(`<h2 id="dt">Move to another device</h2><p style="margin-top:10px">Each device keeps its own cards. To move them, save a copy here, send it with AirDrop, and load it on the other device.</p><div class="row" style="margin:16px 0">${who?`<button class="b go" data-do="saveOne">Save ${E(S.people[who].name)}</button>`:''}<button class="b" data-do="saveAll">Save everyone</button></div><label class="fld"><span>Load a copy</span><input type="file" id="cfile" accept=".json,application/json"></label><p class="dim">Loading replaces the cards and decks of the people in that copy. Everyone else stays as they are.</p>`),saveOne:()=>saveCopy(false),saveAll:()=>saveCopy(true),shut:()=>D.close(),more:()=>{limit+=60;cards()},closeDeck:()=>{deck=null;decks()},hand,
+ import:()=>who?importUI():toast('Add a person first.'),doImport,
+ addPerson:()=>open('<h2 id="dt">Add a person</h2><label class="fld"><span>Name</span><input id="pn" maxlength="30"></label><button class="b go" data-do="savePerson">Add</button>'),
+ savePerson:()=>{const n=$('pn').value.trim();if(!n)return;const i=nid();put('people',i,{name:n,order:Date.now()});who=i;deck=null;D.close();draw()},
+ editPerson:()=>who&&open(`<h2 id="dt">Edit ${E(S.people[who].name)}</h2><label class="fld"><span>Name</span><input id="pn" maxlength="30" value="${E(S.people[who].name)}"></label><div class="row"><button class="b go" data-do="renPerson">Save name</button><button class="b" data-do="askPerson">Remove person</button></div>`),
+ renPerson:()=>{const n=$('pn').value.trim();if(n)put('people',who,{...S.people[who],name:n});D.close();draw()},
+ askPerson:()=>open(`<h2 id="dt">Remove ${E(S.people[who].name)}?</h2><p style="margin:12px 0">This erases their ${count(rows(who))} cards and ${mine().length} decks from this page. Sorted is not affected.</p><div class="row"><button class="b go" data-do="delPerson">Remove</button><button class="b" data-do="shut">Keep</button></div>`),
+ delPerson:()=>{for(const [i] of mine())put('decks',i,null);if(S.boxes[who])put('boxes',who,null);put('people',who,null);who=null;D.close();draw()},
+ newDeck:()=>{if(!who)return toast('Add a person first.');const i=nid();put('decks',i,{person:who,name:S.people[who].name+"'s new deck",cards:[],notes:''});deck=i;decks()},
+ delDeck:()=>open(`<h2 id="dt">Delete ${E(S.decks[deck].name)}?</h2><p style="margin:12px 0">The cards stay in the box and become free again.</p><div class="row"><button class="b go" data-do="yesDeck">Delete deck</button><button class="b" data-do="shut">Keep</button></div>`),
+ yesDeck:()=>{put('decks',deck,null);deck=null;D.close();decks()},
+ copy:async()=>{const t=listText(S.decks[deck]);try{await navigator.clipboard.writeText(t);toast('Deck list copied.')}catch(e){open(`<h2 id="dt">Deck list</h2><textarea id="lt" rows="16" readonly>${E(t)}</textarea>`)}}};
+document.addEventListener('click',e=>{if(e.target===D)return D.close();const b=e.target.closest('button');if(!b)return;const s=b.dataset;if(s.do&&!ready&&s.do!=='shut')return toast('Still opening your card box.');
+ if(s.do)ACT[s.do]?.();else if(s.who){who=s.who;deck=null;limit=60;draw()}else if(s.view){view=s.view;draw()}else if(s.deck){deck=s.deck;$('aq').value='';decks()}else if(s.card)show(s.card);else if(s.q)step(s.k,+s.q)});
+D.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pn')D.querySelector('.go').click()});
+D.addEventListener('change',e=>{if(e.target.id==='file')readFiles([...e.target.files]);if(e.target.id==='cfile'&&e.target.files[0])loadCopy(e.target.files[0])});
+for(const i of ['q','ft','so'])$(i).addEventListener('input',()=>{limit=60;cards()});$('aq').addEventListener('input',adds);
+$('dname').addEventListener('change',()=>{const o=S.decks[deck];if(o)put('decks',deck,{...o,name:$('dname').value.trim()||'Untitled deck'})});
+$('dnote').addEventListener('change',()=>{const o=S.decks[deck];if(o)put('decks',deck,{...o,notes:$('dnote').value})});
+/* a picture that fails to load falls back to the drawn card */
+document.addEventListener('error',e=>{if(e.target.matches?.('.im,.big'))e.target.remove()},true);
+$('ft').insertAdjacentHTML('beforeend',Object.entries(TY).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')+'<option value="E">Energy</option>');
+window.claude?.hot?.snapshot?.(()=>({who,view,deck}));
+const boot=h=>{who=h?.who||null;view=h?.view||'cards';deck=h?.deck||null};window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+(async()=>{const fail=setTimeout(()=>{if(!ready)$('sum').innerHTML='<p>Your saved cards are taking a while. Check your internet connection, then reopen this page.</p>'},10000);
+ db=await window.claude?.use?.('db')||null;if(!db){clearTimeout(fail);$('sum').innerHTML='<p>This device is blocking storage, so cards cannot be saved here. Turn off Private Browsing and reopen the page.</p>';return}
+ const got=new Set;for(const n of ['people','boxes','decks'])db.collection(n).onSnapshot(async s=>{const m={};for(const d of s.docs)m[d.id]=structuredClone(d.data());for(const p of Object.keys(pend)){const [c,i]=p.split('/');if(c===n){if(S[n][i])m[i]=S[n][i];else delete m[i]}}S[n]=m;got.add(n);if(got.size===3){ready=1;clearTimeout(fail);await libs();draw()}},()=>{clearTimeout(fail);toast('Could not read your saved cards. Reopen the page to try again.')})})();
+}</script></body></html>

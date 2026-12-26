@@ -1,0 +1,21 @@
+{
+ "name": "Family card box",
+ "short_name": "Card Box",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#d2271c",
+ "theme_color": "#d2271c",
+ "icons": [
+  {
+   "src": "icon-180.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}
