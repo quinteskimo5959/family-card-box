@@ -83,7 +83,7 @@ dialog h2{padding-right:52px}.x{position:absolute;right:12px;top:12px;width:44px
 </section>
 </div></main>
 <dialog id="dlg" aria-labelledby="dt"></dialog><div id="toast" role="status" hidden></div>
-<script src="store.js"></script>
+<script src="store.js?v=3"></script>
 <script>{
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const TY={G:['Grass','#2f7d32'],R:['Fire','#c8441b'],W:['Water','#1c6fb5'],L:['Lightning','#96700a'],P:['Psychic','#87419b'],F:['Fighting','#9a4a26'],D:['Darkness','#38404f'],M:['Metal','#5d6e78'],N:['Dragon','#7a6a1f'],Y:['Fairy','#b8467f'],C:['Colorless','#77706c'],T:['Trainer','#0d7377']};
@@ -93,8 +93,8 @@ const money=n=>n===null||n===undefined?'No price':'$'+(+n||0).toFixed(2),num=n=>
 let tt;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,4500)};
 /* card library: loads only the sets this family owns */
 const plain=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
-async function loadSets(codes){try{if(!sets)sets=await (await fetch('data/sets.json')).json();
- const need=sets.filter(s=>codes.has(s.code)&&!lib[s.id]);await Promise.all(need.map(async s=>{const d=await (await fetch('data/'+s.id+'.json')).json(),m={};for(const c of d){c.set=s.name;m[num(c.n)]=c}lib[s.id]=m}));return need.length}catch(e){toast('Card details could not load. Your list still works.');return 0}}
+async function loadSets(codes){try{if(!sets)sets=await (await fetch('data/sets.json?v=3')).json();
+ const need=sets.filter(s=>codes.has(s.code)&&!lib[s.id]);await Promise.all(need.map(async s=>{const d=await (await fetch('data/'+s.id+'.json?v=3')).json(),m={};for(const c of d){c.set=s.name;m[num(c.n)]=c}lib[s.id]=m}));return need.length}catch(e){toast('Card details could not load. Your list still works.');return 0}}
 function info(r){const n=num(String(r.n).split('/')[0]);let hit=null;if(sets)for(const s of sets)if(s.code===r.c&&lib[s.id]){const c=lib[s.id][n];if(c){if(plain(c.name).slice(0,5)===plain(r.nm).slice(0,5))return c;hit=hit||c}}
  if(hit&&(/^Basic \{/.test(r.nm)||sets.filter(s=>s.code===r.c).length===1))return hit;return {name:r.nm,s:/Energy/.test(r.nm)?'E':'?',t:/^Basic.*Energy/.test(r.nm)?['Basic']:[],set:r.sn,n:r.n,un:1}}
 const tcode=c=>c.s==='T'?'T':(c.ty||'C')[0],col=c=>(TY[tcode(c)]||TY.C)[1];
@@ -209,7 +209,7 @@ $('ft').insertAdjacentHTML('beforeend',Object.entries(TY).map(([k,v])=>`<option 
 /* what the scanner needs */
 window.App={fin,fins,toast,esc:E,key,num,pic,info,draw,get who(){return who},get name(){return S.people[who]?.name},rows:()=>rows(who),box:p=>S.boxes[p],put,
  today:()=>new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}),
- all:async()=>{if(!sets)sets=await (await fetch('data/sets.json')).json();await loadSets(new Set(sets.map(s=>s.code)));return {sets,cards:Object.fromEntries(sets.map(s=>[s.id,Object.values(lib[s.id]||{})]))}},
+ all:async()=>{if(!sets)sets=await (await fetch('data/sets.json?v=3')).json();await loadSets(new Set(sets.map(s=>s.code)));return {sets,cards:Object.fromEntries(sets.map(s=>[s.id,Object.values(lib[s.id]||{})]))}},
  setOf:r=>{const c=info(r);return (sets||[]).find(s=>s.code===r.c&&lib[s.id]&&Object.values(lib[s.id]).includes(c))}};
 window.claude?.hot?.snapshot?.(()=>({who,view,deck}));
 const boot=h=>{who=h?.who||null;view=h?.view||'cards';deck=h?.deck||null};window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
@@ -231,4 +231,4 @@ const boot=h=>{who=h?.who||null;view=h?.view||'cards';deck=h?.deck||null};window
 <div class="pan"><div class="msg" id="smsg" role="status"></div>
 <div class="row"><button class="b go" data-s="snap" id="snap">Take picture</button><label class="b" style="cursor:pointer">Choose photos<input id="sfile" type="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;min-height:1px;height:1px;padding:0"></label><button class="b" data-s="energy">Add Energy</button></div>
 <input id="sq" type="search" placeholder="Or type a name or number" aria-label="Find a card by name or number" style="margin:12px 0"><div id="sout"></div></div></dialog>
-<script src="match.js"></script><script src="scan.js"></script></body></html>
+<script src="match.js?v=3"></script><script src="scan.js?v=3"></script></body></html>
