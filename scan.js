@@ -3,7 +3,7 @@
   const $ = i => document.getElementById(i), A = window.App, D = $('scan'), OCR = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   let dk = null; const spot = {}; const IX = {}, KEY = 'card-language'; let lang = 'en', reader = null, reader2 = {}, stream = null, busy = false, last = null, added = 0, hits = [];
   const say = t => { $('smsg').textContent = t; };
-  const img = (c, small = 1) => { const u = A.pic(c, small); return u ? `<img alt="" loading="lazy" src="${A.esc(u)}"${A.alt(c, small)}>` : '<i></i>'; };
+  const img = (c, p) => { const u = A.pic(c, 1, p); return u ? `<img alt="" loading="lazy" src="${A.esc(u)}"${A.alt(c, 1, p)}>` : '<i></i>'; };
   const setCode = s => s.code || s.id.toUpperCase();
 
   /* getting ready */
@@ -99,7 +99,7 @@
   function shown() {
     const { r, c } = last, q = A.box(last.who)?.rows.find(x => A.key(x) === A.key(r))?.q || 0, F = A.fins(c, r.p);
     say(last.to ? `${A.size(last.to)} of 60 cards in ${A.deck(last.to)?.name || 'the deck'}.` : `${added} added. The last one went to ${A.people().find(([i]) => i === last.who)?.[1] || 'the box'}.`);
-    $('sout').innerHTML = `<div class="got">${img(c)}<div><b>Added ${A.esc(c.name)}</b><br>${A.esc(r.c)} ${A.esc(A.num(r.n))}, ${A.esc(A.fin(c, r.p))}. You have ${q}.${last.box && A.pname(last.who, last.pl) ? `<br>Stored: <b>${A.esc(A.pname(last.who, last.pl))}</b>` : ''}${c.on ? `<br>Printed name: ${A.esc(c.on)}` : ''}</div></div>${F.length > 1 ? `<p style="margin-bottom:8px">Which version is it?</p><div class="row" role="group" aria-label="Version" style="margin-bottom:14px">${F.map((p, i) => `<button class="b fin" data-fin="${i}" aria-pressed="${p === r.p}">${A.esc(A.fin(c, p))}</button>`).join('')}</div>` : ''}<div class="row" style="margin-bottom:12px"><button class="b" data-s="undo">Undo</button><button class="b" data-s="more">Add another copy</button>${last.had && last.box ? '<button class="b" data-s="owned">Already in my box</button>' : ''}</div>${last.had && last.box ? '<p style="margin-bottom:12px">You had a spare one of these. If this is that same card, tap "Already in my box" so it is not counted twice.</p>' : ''}`;
+    $('sout').innerHTML = `<div class="got">${img(c, r.p)}<div><b>Added ${A.esc(c.name)}</b><br>${A.esc(r.c)} ${A.esc(A.num(r.n))}, ${A.esc(A.fin(c, r.p))}. You have ${q}.${last.box && A.pname(last.who, last.pl) ? `<br>Stored: <b>${A.esc(A.pname(last.who, last.pl))}</b>` : ''}${c.on ? `<br>Printed name: ${A.esc(c.on)}` : ''}</div></div>${F.length > 1 ? `<p style="margin-bottom:8px">Which version is it?</p><div class="row" role="group" aria-label="Version" style="margin-bottom:14px">${F.map((p, i) => `<button class="b fin" data-fin="${i}" aria-pressed="${p === r.p}">${A.esc(A.fin(c, p))}</button>`).join('')}</div>` : ''}<div class="row" style="margin-bottom:12px"><button class="b" data-s="undo">Undo</button><button class="b" data-s="more">Add another copy</button>${last.had && last.box ? '<button class="b" data-s="owned">Already in my box</button>' : ''}</div>${last.had && last.box ? '<p style="margin-bottom:12px">You had a spare one of these. If this is that same card, tap "Already in my box" so it is not counted twice.</p>' : ''}`;
   }
 
   /* Japanese cards are priced in euros on Cardmarket, so they are turned into dollars at today's rate */
