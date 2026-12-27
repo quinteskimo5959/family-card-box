@@ -36,6 +36,7 @@ header :focus-visible{outline-color:#fff}
 .c .pic{flex:1;margin:5px 0;border-radius:6px;background:#ffffff2e;display:grid;place-items:center;overflow:hidden}.c svg{width:56%;height:80%;fill:#fff}
 .c .ft{display:flex;justify-content:space-between;gap:4px}.c .q{position:absolute;right:-4px;top:-6px;background:#1d1516;color:#fff;border-radius:12px;padding:3px 8px;font-weight:700}
 .c .im{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:11px}.c .im~.pr{display:block}.c .pr{display:none;position:absolute;left:5px;bottom:5px;background:#1d1516e6;color:#fff;border-radius:9px;padding:3px 7px;font-weight:700}.c .rv{background:#7a3f8f}.big{display:block;width:min(100%,320px);aspect-ratio:5/7;object-fit:contain;margin:14px auto;border-radius:14px}
+.grid .c{width:100%}.ind{display:block;margin-top:6px;font-size:13px;line-height:1.25;color:var(--dim);overflow-wrap:anywhere}
 .c.rev{background:linear-gradient(125deg,var(--t) 35%,color-mix(in srgb,var(--t) 65%,#fff) 50%,var(--t) 65%)}
 </style>
 <header class="band"><div class="in">
@@ -66,7 +67,7 @@ dialog h2{padding-right:52px}.x{position:absolute;right:12px;top:12px;width:44px
 <main class="band"><div class="in">
 <div class="seg" role="tablist"><button role="tab" id="tCards" data-view="cards">Cards</button><button role="tab" id="tDecks" data-view="decks">Decks</button></div>
 <section id="cards">
- <div class="row"><button class="b go" data-do="scan">Scan cards</button><button class="b" data-do="import">Load a Sorted file</button><button class="b" data-do="prices">Update prices</button><button class="b" data-do="editPerson">Edit person</button><button class="b" data-do="copies">Move to another device</button></div>
+ <div class="row"><button class="b go" data-do="scan">Scan cards</button><button class="b" data-do="import">Load a file</button><button class="b" data-do="prices">Update prices</button><button class="b" data-do="editPerson">Edit person</button><button class="b" data-do="copies">Move to another device</button></div>
  <div class="find"><input id="q" type="search" placeholder="Search name, number or attack text" aria-label="Search cards"><select id="ft" aria-label="Type"><option value="">All types</option></select><select id="so" aria-label="Sort"><option value="v">Highest price</option><option value="n">Name</option><option value="u">Set number</option><option value="q">Most copies</option><option value="d">Date added</option></select></div>
  <p id="cnt" class="dim"></p><div id="grid" class="grid"></div><button class="b" id="more" data-do="more">Show more</button>
 </section>
@@ -83,7 +84,7 @@ dialog h2{padding-right:52px}.x{position:absolute;right:12px;top:12px;width:44px
 </section>
 </div></main>
 <dialog id="dlg" aria-labelledby="dt"></dialog><div id="toast" role="status" hidden></div>
-<script src="store.js?v=6"></script>
+<script src="store.js?v=7"></script>
 <script>{
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const TY={G:['Grass','#2f7d32'],R:['Fire','#c8441b'],W:['Water','#1c6fb5'],L:['Lightning','#96700a'],P:['Psychic','#87419b'],F:['Fighting','#9a4a26'],D:['Darkness','#38404f'],M:['Metal','#5d6e78'],N:['Dragon','#7a6a1f'],Y:['Fairy','#b8467f'],C:['Colorless','#77706c'],T:['Trainer','#0d7377']};
@@ -94,8 +95,8 @@ let tt;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTim
 const day=d=>new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
 /* card library: loads only the sets this family owns */
 const plain=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
-async function loadSets(codes){try{if(!sets)sets=await (await fetch('data/sets.json?v=6')).json();
- const need=sets.filter(s=>codes.has(s.code)&&!lib[s.id]);const get=async s=>{const d=await (await fetch('data/'+s.id+'.json?v=6')).json(),m={};for(const c of d){c.set=s.name;m[num(c.n)]=c}lib[s.id]=m};let i=0;await Promise.all(Array.from({length:12},async()=>{while(i<need.length)await get(need[i++])}));return need.length}catch(e){toast('Card details could not load. Your list still works.');return 0}}
+async function loadSets(codes){try{if(!sets)sets=await (await fetch('data/sets.json?v=7')).json();
+ const need=sets.filter(s=>codes.has(s.code)&&!lib[s.id]);const get=async s=>{const d=await (await fetch('data/'+s.id+'.json?v=7')).json(),m={};for(const c of d){c.set=s.name;m[num(c.n)]=c}lib[s.id]=m};let i=0;await Promise.all(Array.from({length:12},async()=>{while(i<need.length)await get(need[i++])}));return need.length}catch(e){toast('Card details could not load. Your list still works.');return 0}}
 function info(r){const n=num(String(r.n).split('/')[0]);let hit=null;if(sets)for(const s of sets)if(s.code===r.c&&lib[s.id]){const c=lib[s.id][n];if(c){if(plain(c.name).slice(0,5)===plain(r.nm).slice(0,5))return c;hit=hit||c}}
  if(hit&&(/^Basic \{/.test(r.nm)||sets.filter(s=>s.code===r.c).length===1))return hit;return {name:r.nm,s:/Energy/.test(r.nm)?'E':'?',t:/^Basic.*Energy/.test(r.nm)?['Basic']:[],set:r.sn,n:r.n,un:1}}
 const tcode=c=>c.s==='T'?'T':(c.ty||'C')[0],col=c=>(TY[tcode(c)]||TY.C)[1];
@@ -124,13 +125,14 @@ function head(){const P=Object.entries(S.people).sort((a,b)=>(a[1].order||0)-(b[
  $('people').innerHTML=P.map(([i,p])=>`<button data-who="${E(i)}" aria-pressed="${i===who}">${E(p.name)}</button>`).join('')+'<button data-do="addPerson">+ Add person</button>';
  if(!who){$('sum').innerHTML='<p>Add the first person to start a box.</p>';$('fan').innerHTML='';return}
  const R=rows(who),v=R.reduce((a,r)=>a+r.q*r.v,0),dt=S.boxes[who]?.date;
- $('sum').innerHTML=R.length?`<b>${money(v)}</b><p>${count(R)} cards, ${mine().length} ${mine().length===1?'deck':'decks'}${dt?`. Prices from ${E(dt)}`:''}</p>`:`<b>${E(S.people[who].name)}</b><p>No cards yet. Scan cards or load a Sorted file to fill this box.</p>`;
+ $('sum').innerHTML=R.length?`<b>${money(v)}</b><p>${count(R)} cards, ${mine().length} ${mine().length===1?'deck':'decks'}${dt?`. Prices from ${E(dt)}`:''}</p>`:`<b>${E(S.people[who].name)}</b><p>No cards yet. Scan cards or load a file to fill this box.</p>`;
  const top=[...R].sort((a,b)=>(b.v||0)-(a.v||0)).slice(0,4);$('fan').innerHTML=top.map(r=>mini(r)).join('');[...$('fan').children].forEach((e,i,a)=>{e.style.transform=`rotate(${(i-(a.length-1)/2)*7}deg)`})}
 function cards(){const R=rows(who),q=$('q').value.trim().toLowerCase(),f=$('ft').value,s=$('so').value;
  const L=R.map((r,i)=>({r,i,c:info(r)})).filter(({r,c})=>(!f||(f==='E'?c.s==='E':f===tcode(c)&&c.s!=='E'))&&(!q||(c.name+' '+(c.on||'')+' '+r.nm+' '+r.c+' '+num(r.n)+' '+JSON.stringify([c.at,c.ab,c.ru])).toLowerCase().includes(q)));
  L.sort((a,b)=>s==='v'?(b.r.v||0)-(a.r.v||0):s==='n'?a.c.name.localeCompare(b.c.name):s==='q'?b.r.q-a.r.q:s==='d'?(b.r.d||0)-(a.r.d||0)||b.i-a.i:(a.r.c.localeCompare(b.r.c)||parseInt(num(a.r.n))-parseInt(num(b.r.n))));
  $('cnt').textContent=R.length?`${count(L.map(x=>x.r))} cards shown. Tap one for its full text.${s==='d'?' Newest first.':''}`:'';
- $('grid').innerHTML=L.slice(0,limit).map(x=>mini(x.r)).join('');$('more').hidden=L.length<=limit}
+ const inD={};for(const [,d] of mine())for(const x of d.cards||[])(inD[key(x)]=inD[key(x)]||[]).push([x.q,d.name]);
+ $('grid').innerHTML=L.slice(0,limit).map(x=>`<div>${mini(x.r)}${(inD[key(x.r)]||[]).map(([q,n])=>`<span class="ind">${x.r.q>1?`${+q} of ${+x.r.q} in`:'In'} ${E(n)}</span>`).join('')}</div>`).join('');$('more').hidden=L.length<=limit}
 function decks(){const o=deck&&S.decks[deck];$('deckList').hidden=!!o;$('deck').hidden=!o;
  if(!o){deck=null;const M=mine();$('deckList').innerHTML='<div class="row"><button class="b go" data-do="newDeck">New deck</button></div>'+(M.length?M.map(([i,d])=>{const k=check(d),bad=k.o.filter(x=>!x[0]).length;return `<button class="dk" data-deck="${E(i)}"><b>${E(d.name)}</b><br>${k.n} of 60 cards, ${bad?bad+(bad>1?' things':' thing')+' to fix':'ready to play'}${bar(k.g)}</button>`}).join(''):'<div class="empty"><h3>No decks yet</h3><p>Start one and add cards from this box.</p></div>');return}
  const A=document.activeElement;if(A!==$('dname'))$('dname').value=o.name||'';if(A!==$('dnote'))$('dnote').value=o.notes||'';
@@ -180,7 +182,7 @@ function parse(t){const R=csv(t),h=R.findIndex(r=>r.includes('Card Name')&&r.inc
  return R.slice(h+1).filter(r=>r.length>5&&g(r,'Card Name')).map(r=>({list:(g(r,'List Type')||'List')+': '+(g(r,'List Name')||'All cards'),game:g(r,'Collection'),c:g(r,'Set Code').toUpperCase(),sn:g(r,'Set Name'),n:g(r,'Card Number'),nm:g(r,'Card Name'),p:g(r,'Printing')||'Normal',q:Math.max(1,parseInt(g(r,'Quantity'))||1),v:parseFloat(r[pi])||0}))}
 function merge(L){const m={};for(const r of L){const k=key(r);if(m[k]){m[k].q+=r.q;m[k].v=r.v??m[k].v;if(r.d>(m[k].d||0))m[k].d=r.d}else{m[k]={c:r.c,sn:r.sn,n:r.n,nm:r.nm,p:r.p,q:r.q,v:r.v};if(r.d)m[k].d=r.d}}return Object.values(m)}
 let inc=[];
-function importUI(){inc=[];open(`<h2 id="dt">Load cards for ${E(S.people[who].name)}</h2><p style="margin-top:8px">In Sorted, export this person's folder and any decks as CSV, then pick the files here.</p><label class="fld"><span>CSV files</span><input type="file" id="file" multiple accept=".csv,text/csv,text/plain,text/comma-separated-values"></label><div id="inc"></div>`)}
+function importUI(){inc=[];open(`<h2 id="dt">Load cards for ${E(S.people[who].name)}</h2><p style="margin-top:8px">Pick a card box copy from this app (JSON), or the CSV files exported from Sorted.</p><label class="fld"><span>Files</span><input type="file" id="file" multiple accept=".json,.csv,application/json,text/csv,text/plain,text/comma-separated-values"></label><div id="inc"></div>`)}
 async function readFiles(fs){inc=[];const bad=[];for(const f of fs){const r=parse(await f.text());r?inc.push(...r):bad.push(f.name)}inc=inc.filter(r=>!r.game||r.game==='pok');
  const by={};for(const r of inc)by[r.list]=(by[r.list]||0)+r.q;const L=Object.entries(by),has=rows(who).length;
  $('inc').innerHTML=(bad.length?`<p>Not a Sorted export: ${bad.map(E).join(', ')}</p>`:'')+(L.length?`${L.map(([n,q],i)=>`<label class="ck"><input type="checkbox" checked data-list="${i}"><span>${E(n)} (${q} cards)</span></label>`).join('')}<p class="dim">Untick a deck you imported into Sorted as a list. Its cards would be counted twice.</p>${has?`<label class="fld"><span>This box already has ${count(rows(who))} cards</span><select id="mode"><option value="r">Replace them with these</option><option value="a">Add these to them</option></select></label>`:''}<button class="b go" data-do="doImport">Save to the box</button>`:bad.length?'':'<p>No Pokémon cards found in that file.</p>');inc.lists=L.map(x=>x[0])}
@@ -197,11 +199,13 @@ async function saveCopy(all){const f=(o,t)=>Object.fromEntries(Object.entries(o)
  const nm=(all?'Family':String(S.people[who]?.name||'').replace(/[^\p{L}\p{N} _-]/gu,'')||'Person')+' card box.json',F=new File([JSON.stringify(d)],nm,{type:'application/json'});
  if(navigator.canShare?.({files:[F]}))try{await navigator.share({files:[F]});return}catch(e){if(e.name==='AbortError')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(F);a.download=nm;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}
+/* either kind of file works from either button */
+async function anyFile(F,fall){if(!F.length)return;const J=[];for(const f of F)if(/\.json$/i.test(f.name)||/^\s*\{/.test((await f.text()).slice(0,200)))J.push(f);if(J.length){if(F.length>1)toast('Loading one card box copy. Load the other files after it.');return loadCopy(J[0],fall)}if(!who)return toast('Add a person first.');if(!$('inc'))importUI();readFiles(F)}
 let cp=null;
-async function loadCopy(file){cp=null;let d;try{d=JSON.parse(await file.text())}catch(e){}if(d?.app!=='family-card-box'||!d.people)return toast('That is not a card box copy.');
+async function loadCopy(file,fall=''){cp=null;let d;try{d=JSON.parse(await file.text())}catch(e){}if(d?.app!=='family-card-box'||!d.people)return toast('That is not a card box copy.');
  const P=Object.entries(d.people).filter(([i,p])=>/^[\w-]+$/.test(i)&&p?.name);if(!P.length)return toast('That copy has no one in it.');cp={d,P};
  const A=Object.entries(S.people).sort((a,b)=>(a[1].order||0)-(b[1].order||0));
- open(`<h2 id="dt" style="margin-bottom:14px">Load this copy</h2>${P.map(([i,p],n)=>{const same=S.people[i]?i:A.find(([,x])=>plain(x.name)===plain(p.name))?.[0]||'';return `<div class="at"><p><b>${E(p.name)}</b>, ${count(d.boxes?.[i]?.rows||[])} cards</p><label class="fld"><span>Put them under</span><select data-to="${n}">${A.map(([k,x])=>`<option value="${E(k)}"${k===same?' selected':''}>${E(x.name)} (${count(rows(k))} cards now)</option>`).join('')}<option value=""${same?'':' selected'}>New person: ${E(p.name)}</option></select></label><label class="fld" data-hm="${n}"><span>What to do with the cards already there</span><select data-how="${n}"><option value="a">Keep them and add these</option><option value="r"${same===i?' selected':''}>Replace them all with these</option></select></label></div>`}).join('')}<p class="dim">Replacing also removes that person's decks. If a card is already in the box, adding counts it again.</p><button class="b go" data-do="doCopy" style="margin-top:14px">Load cards</button>`);howUI()}
+ open(`<h2 id="dt" style="margin-bottom:14px">Load this copy</h2>${P.map(([i,p],n)=>{const same=S.people[i]?i:A.find(([,x])=>plain(x.name)===plain(p.name))?.[0]||fall;return `<div class="at"><p><b>${E(p.name)}</b>, ${count(d.boxes?.[i]?.rows||[])} cards</p><label class="fld"><span>Put them under</span><select data-to="${n}">${A.map(([k,x])=>`<option value="${E(k)}"${k===same?' selected':''}>${E(x.name)} (${count(rows(k))} cards now)</option>`).join('')}<option value=""${same?'':' selected'}>New person: ${E(p.name)}</option></select></label><label class="fld" data-hm="${n}"><span>What to do with the cards already there</span><select data-how="${n}"><option value="a">Keep them and add these</option><option value="r"${same===i?' selected':''}>Replace them all with these</option></select></label></div>`}).join('')}<p class="dim">Replacing also removes that person's decks. If a card is already in the box, adding counts it again.</p><button class="b go" data-do="doCopy" style="margin-top:14px">Load cards</button>`);howUI()}
 function howUI(){for(const e of D.querySelectorAll('[data-to]'))D.querySelector(`[data-hm="${e.dataset.to}"]`).hidden=!e.value||!(rows(e.value).length||Object.values(S.decks).some(x=>x.person===e.value))}
 async function doCopy(){if(!cp)return;const {d,P}=cp,plan=P.map(([i,p],n)=>({i,p,to:D.querySelector(`[data-to="${n}"]`).value,add:D.querySelector(`[data-how="${n}"]`).value==='a'}));
  const box={},done=new Set,names=[];for(const x of plan){
@@ -213,8 +217,8 @@ async function doCopy(){if(!cp)return;const {d,P}=cp,plan=P.map(([i,p],n)=>({i,p
   done.add(id);names.push(S.people[id].name);x.id=id}
  for(const [id,b] of Object.entries(box))put('boxes',id,b);
  who=plan[0].id;keep();deck=null;cp=null;D.close();await libs();draw();toast('Loaded '+[...new Set(names)].join(', ')+'.')}
-const ACT={copies:()=>open(`<h2 id="dt">Move to another device</h2><p style="margin-top:10px">Each device keeps its own cards. To move them, save a copy here, send it with AirDrop, and load it on the other device.</p><div class="row" style="margin:16px 0">${who?`<button class="b go" data-do="saveOne">Save ${E(S.people[who].name)}</button>`:''}<button class="b" data-do="saveAll">Save everyone</button></div><label class="fld"><span>Load a copy</span><input type="file" id="cfile" accept=".json,application/json"></label><p class="dim">You can choose whose box it goes in, and whether to add to the cards there or replace them.</p>`),saveOne:()=>saveCopy(false),saveAll:()=>saveCopy(true),doCopy,shut:()=>D.close(),scan:()=>who?window.Scan.open():toast('Add a person first.'),scanDeck:()=>deck&&window.Scan.open(deck),prices:()=>who&&window.Scan.prices(),more:()=>{limit+=60;cards()},closeDeck:()=>{deck=null;decks()},hand,
- import:()=>who?importUI():toast('Add a person first.'),doImport,
+const ACT={copies:()=>open(`<h2 id="dt">Move to another device</h2><p style="margin-top:10px">Each device keeps its own cards. To move them, save a copy here, send it with AirDrop, and load it on the other device.</p><div class="row" style="margin:16px 0">${who?`<button class="b go" data-do="saveOne">Save ${E(S.people[who].name)}</button>`:''}<button class="b" data-do="saveAll">Save everyone</button></div><label class="fld"><span>Load a copy</span><input type="file" id="cfile" accept=".json,.csv,application/json,text/csv,text/plain,text/comma-separated-values"></label><p class="dim">You can choose whose box it goes in, and whether to add to the cards there or replace them.</p>`),saveOne:()=>saveCopy(false),saveAll:()=>saveCopy(true),doCopy,shut:()=>D.close(),scan:()=>who?window.Scan.open():toast('Add a person first.'),scanDeck:()=>deck&&window.Scan.open(deck),prices:()=>who&&window.Scan.prices(),more:()=>{limit+=60;cards()},closeDeck:()=>{deck=null;decks()},hand,
+ import:()=>who?importUI():ACT.copies(),doImport,
  addPerson:()=>open('<h2 id="dt">Add a person</h2><label class="fld"><span>Name</span><input id="pn" maxlength="30"></label><button class="b go" data-do="savePerson">Add</button>'),
  savePerson:()=>{const n=$('pn').value.trim();if(!n)return;const i=nid();put('people',i,{name:n,order:Date.now()});who=i;keep();deck=null;D.close();draw()},
  editPerson:()=>who&&open(`<h2 id="dt">Edit ${E(S.people[who].name)}</h2><label class="fld"><span>Name</span><input id="pn" maxlength="30" value="${E(S.people[who].name)}"></label><div class="row"><button class="b go" data-do="renPerson">Save name</button><button class="b" data-do="askPerson">Remove person</button></div>`),
@@ -228,7 +232,7 @@ const ACT={copies:()=>open(`<h2 id="dt">Move to another device</h2><p style="mar
 document.addEventListener('click',e=>{if(e.target===D)return D.close();const b=e.target.closest('button');if(!b)return;const s=b.dataset;if(s.do&&!ready&&s.do!=='shut')return toast('Still opening your card box.');
  if(s.do)ACT[s.do]?.();else if(s.who){who=s.who;keep();deck=null;limit=60;draw()}else if(s.view){view=s.view;draw()}else if(s.deck){deck=s.deck;$('aq').value='';decks()}else if(s.less)askLess(s.less);else if(s.less2)less(s.less2);else if(s.plus)plus(s.plus);else if(s.card)show(s.card);else if(s.q)step(s.k,+s.q)});
 D.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pn')D.querySelector('.go').click()});
-D.addEventListener('change',e=>{if(e.target.dataset.fin)refin(e.target.dataset.fin,e.target.value);if(e.target.dataset.to)howUI();if(e.target.id==='file')readFiles([...e.target.files]);if(e.target.id==='cfile'&&e.target.files[0])loadCopy(e.target.files[0])});
+D.addEventListener('change',e=>{if(e.target.dataset.fin)refin(e.target.dataset.fin,e.target.value);if(e.target.dataset.to)howUI();if(e.target.id==='file'||e.target.id==='cfile')anyFile([...e.target.files],e.target.id==='file'?who:'')});
 for(const i of ['q','ft','so'])$(i).addEventListener('input',()=>{limit=60;cards()});$('aq').addEventListener('input',adds);
 $('dname').addEventListener('change',()=>{const o=S.decks[deck];if(o)put('decks',deck,{...o,name:$('dname').value.trim()||'Untitled deck'})});
 $('dnote').addEventListener('change',()=>{const o=S.decks[deck];if(o)put('decks',deck,{...o,notes:$('dnote').value})});
@@ -238,7 +242,7 @@ $('ft').insertAdjacentHTML('beforeend',Object.entries(TY).map(([k,v])=>`<option 
 /* what the scanner needs */
 window.App={decks:p=>Object.entries(S.decks).filter(([,d])=>d.person===p).map(([i,d])=>[i,d.name]),deck:i=>S.decks[i],deckAdd,makeDeck,size:i=>count(S.decks[i]?.cards||[]),spare:(p,r)=>(rows(p).find(x=>key(x)===key(r))?.q||0)-(used(p)[key(r)]||0),people:()=>Object.entries(S.people).sort((a,b)=>(a[1].order||0)-(b[1].order||0)).map(([i,p])=>[i,p.name]),pick:i=>{if(S.people[i]){who=i;keep();deck=null;limit=60;draw()}},fin,fins,toast,esc:E,key,num,pic,info,draw,get who(){return who},get name(){return S.people[who]?.name},rows:()=>rows(who),box:p=>S.boxes[p],put,
  today:()=>new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}),
- all:async(g='en')=>{if(!sets)sets=await (await fetch('data/sets.json?v=6')).json();const X=sets.filter(s=>g==='en'?!s.l:g==='ja'?s.l==='ja':s.l==='tw'||s.l==='cn');await loadSets(new Set(X.map(s=>s.code)));if(X.some(s=>!lib[s.id]))throw new Error('data');return {sets:X,cards:Object.fromEntries(X.map(s=>[s.id,Object.values(lib[s.id])]))}},alt,
+ all:async(g='en')=>{if(!sets)sets=await (await fetch('data/sets.json?v=7')).json();const X=sets.filter(s=>g==='en'?!s.l:g==='ja'?s.l==='ja':s.l==='tw'||s.l==='cn');await loadSets(new Set(X.map(s=>s.code)));if(X.some(s=>!lib[s.id]))throw new Error('data');return {sets:X,cards:Object.fromEntries(X.map(s=>[s.id,Object.values(lib[s.id])]))}},alt,
  setOf:r=>{const c=info(r);return (sets||[]).find(s=>s.code===r.c&&lib[s.id]&&Object.values(lib[s.id]).includes(c))}};
 window.claude?.hot?.snapshot?.(()=>({who,view,deck}));
 const boot=h=>{who=h?.who||null;try{who=who||localStorage.getItem('card-person')}catch(e){}view=h?.view||'cards';deck=h?.deck||null};window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
@@ -260,4 +264,4 @@ const boot=h=>{who=h?.who||null;try{who=who||localStorage.getItem('card-person')
 <div class="pan"><div class="swho"><select id="swho" aria-label="Whose box these cards go in"></select><div class="msg" id="smsg" role="status"></div></div>
 <div class="row"><button class="b go" data-s="snap" id="snap">Take picture</button><label class="b" style="cursor:pointer">Choose photos<input id="sfile" type="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;min-height:1px;height:1px;padding:0"></label><button class="b" data-s="energy">Add Energy</button><select id="slang" aria-label="Card language"><option value="en">English cards</option><option value="ja">Japanese cards</option><option value="zh">Chinese cards</option></select></div>
 <input id="sq" type="search" placeholder="Or type a name or number" aria-label="Find a card by name or number" style="margin:12px 0"><div id="sout"></div></div></dialog>
-<script src="match.js?v=6"></script><script src="scan.js?v=6"></script></body></html>
+<script src="match.js?v=7"></script><script src="scan.js?v=7"></script></body></html>
