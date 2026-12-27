@@ -82,19 +82,20 @@
     hits = L; say(text); last = null;
     $('sout').innerHTML = L.length ? `<div class="hits">${L.map((h, i) => `<button data-hit="${i}">${img(h.c)}${A.esc(h.c.name)}<br>${A.esc(h.s.l ? setCode(h.s) : h.s.name)} ${A.esc(A.num(h.c.n))}</button>`).join('')}</div>` : '';
   }
-  function change(who, r, n) {
+  /* d: the date to leave on the card, used when an add is undone */
+  function change(who, r, n, d) {
     const old = A.box(who) || {}, rows = structuredClone(old.rows || []), k = A.key(r), i = rows.findIndex(x => A.key(x) === k);
-    if (i >= 0) { rows[i].q += n; if (rows[i].q < 1) rows.splice(i, 1); } else if (n > 0) rows.push({ ...r, q: n });
+    if (i >= 0) { rows[i].q += n; if (n > 0) rows[i].d = Date.now(); else if (d) rows[i].d = d; else delete rows[i].d; if (rows[i].q < 1) rows.splice(i, 1); } else if (n > 0) rows.push({ ...r, q: n, d: Date.now() });
     A.put('boxes', who, { ...old, rows, date: old.date || A.today() }); A.draw();
   }
-  function add(c, s, p = 'Normal') {
-    const who = A.who, r = { c: setCode(s), sn: s.name, n: c.n, nm: c.name, p, v: null };
-    const have = A.rows().find(x => A.key(x) === A.key(r)); if (have) r.v = have.v ?? null;
-    change(who, r, 1); added++; last = { who, r, c, s }; shown(); if (r.v === null) price(last);
+  function add(c, s, p = 'Normal', who = A.who) {
+    const r = { c: setCode(s), sn: s.name, n: c.n, nm: c.name, p, v: null };
+    const have = (A.box(who)?.rows || []).find(x => A.key(x) === A.key(r)); if (have) r.v = have.v ?? null;
+    change(who, r, 1); added++; last = { who, r, c, s, d: have?.d }; shown(); if (r.v === null) price(last);
   }
   function shown() {
     const { r, c } = last, q = A.box(last.who)?.rows.find(x => A.key(x) === A.key(r))?.q || 0, F = A.fins(c, r.p);
-    say(`${added} added this time.`);
+    say(`${added} added. The last one went to ${A.people().find(([i]) => i === last.who)?.[1] || 'the box'}.`);
     $('sout').innerHTML = `<div class="got">${img(c)}<div><b>Added ${A.esc(c.name)}</b><br>${A.esc(r.c)} ${A.esc(A.num(r.n))}, ${A.esc(A.fin(c, r.p))}. You have ${q}.${c.on ? `<br>Printed name: ${A.esc(c.on)}` : ''}</div></div>${F.length > 1 ? `<p style="margin-bottom:8px">Which version is it?</p><div class="row" role="group" aria-label="Version" style="margin-bottom:14px">${F.map((p, i) => `<button class="b fin" data-fin="${i}" aria-pressed="${p === r.p}">${A.esc(A.fin(c, p))}</button>`).join('')}</div>` : ''}<div class="row" style="margin-bottom:12px"><button class="b" data-s="undo">Undo</button><button class="b" data-s="more">Add another copy</button></div>`;
   }
 
@@ -175,7 +176,7 @@
   }
   try { const g = localStorage.getItem(KEY); if (g === 'ja' || g === 'zh') lang = g; } catch (e) {}
   async function open() {
-    added = 0; queue = []; last = null; $('sout').innerHTML = ''; $('sq').value = ''; D.showModal(); say(`Adding to ${A.name}. Fill the frame with one card and hold still.`);
+    added = 0; queue = []; last = null; $('sout').innerHTML = ''; $('sq').value = ''; D.showModal(); $('swho').innerHTML = A.people().map(([i, n]) => `<option value="${A.esc(i)}"${i === A.who ? ' selected' : ''}>For ${A.esc(n)}</option>`).join(''); say('Fill the frame with one card and hold still.');
     camera(); tongue(); try { await index(); await ready(); if (lang !== 'en') await ready2(lang); } catch (e) { if (D.open) say('The card reader could not load. You can still type a name.'); }
   }
   async function type() {
@@ -188,11 +189,12 @@
     const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const s = b.dataset.s;
     if (b.dataset.hit) { const h = hits[b.dataset.hit]; add(h.c, h.s); $('sq').value = ''; if (queue.length) next(); }
     else if (s === 'close') D.close(); else if (s === 'snap') snap();
-    else if (s === 'undo' && last) { change(last.who, last.r, -1); added--; last = null; $('sout').innerHTML = ''; say('Removed.'); }
-    else if (s === 'more' && last) { change(last.who, last.r, 1); added++; shown(); }
-    else if (b.dataset.fin && last) { const o = last, p = A.fins(o.c, o.r.p)[b.dataset.fin]; if (p !== o.r.p) { change(o.who, o.r, -1); added--; add(o.c, o.s, p); } }
+    else if (s === 'undo' && last) { change(last.who, last.r, -1, last.d); added--; last = null; $('sout').innerHTML = ''; say('Removed.'); }
+    else if (s === 'more' && last) { last.d = Date.now(); change(last.who, last.r, 1); added++; shown(); }
+    else if (b.dataset.fin && last) { const o = last, p = A.fins(o.c, o.r.p)[b.dataset.fin]; if (p !== o.r.p) { change(o.who, o.r, -1, o.d); added--; add(o.c, o.s, p, o.who); } }
     else if (s === 'energy') { const I = await index('en'); choose(I.all.filter(a => a.s.id === 'mee' && +a.c.n <= 8), 'Tap the Energy type to add one.'); }
   });
+  $('swho').addEventListener('change', e => { A.pick(e.target.value); say(`Now adding to ${A.name}.`); });
   $('slang').addEventListener('change', e => speak(e.target.value));
   $('sq').addEventListener('input', type);
   $('sfile').addEventListener('change', e => { queue.push(...e.target.files); e.target.value = ''; $('sout').innerHTML = ''; next(); });
