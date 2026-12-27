@@ -1,7 +1,7 @@
 /* Reads cards with the camera, adds them to the open box, and looks up prices. */
 {
   const $ = i => document.getElementById(i), A = window.App, D = $('scan'), OCR = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-  let dk = null; const IX = {}, KEY = 'card-language'; let lang = 'en', reader = null, reader2 = {}, stream = null, busy = false, last = null, added = 0, hits = [];
+  let dk = null; const spot = {}; const IX = {}, KEY = 'card-language'; let lang = 'en', reader = null, reader2 = {}, stream = null, busy = false, last = null, added = 0, hits = [];
   const say = t => { $('smsg').textContent = t; };
   const img = (c, small = 1) => { const u = A.pic(c, small); return u ? `<img alt="" loading="lazy" src="${A.esc(u)}"${A.alt(c, small)}>` : '<i></i>'; };
   const setCode = s => s.code || s.id.toUpperCase();
@@ -83,23 +83,23 @@
     $('sout').innerHTML = L.length ? `<div class="hits">${L.map((h, i) => `<button data-hit="${i}">${img(h.c)}${A.esc(h.c.name)}<br>${A.esc(h.s.l ? setCode(h.s) : h.s.name)} ${A.esc(A.num(h.c.n))}</button>`).join('')}</div>` : '';
   }
   /* d: the date to leave on the card, used when an add is undone */
-  function change(who, r, n, d) {
+  function change(who, r, n, d, pl = '') {
     const old = A.box(who) || {}, rows = structuredClone(old.rows || []), k = A.key(r), i = rows.findIndex(x => A.key(x) === k);
-    if (i >= 0) { rows[i].q += n; if (n > 0) rows[i].d = Date.now(); else if (d) rows[i].d = d; else delete rows[i].d; if (rows[i].q < 1) rows.splice(i, 1); } else if (n > 0) rows.push({ ...r, q: n, d: Date.now() });
+    if (i >= 0) { rows[i].q += n; if (n > 0) rows[i].d = Date.now(); else if (d) rows[i].d = d; else delete rows[i].d; if (rows[i].q < 1) rows.splice(i, 1); else A.putIn(rows[i], pl, n); } else if (n > 0) rows.push(A.putIn({ ...r, q: n, d: Date.now() }, pl, n));
     A.put('boxes', who, { ...old, rows, date: old.date || A.today() }); A.draw();
   }
-  function add(c, s, p = 'Normal', who = A.who, to = dk) {
+  function add(c, s, p = 'Normal', who = A.who, to = dk, pl = spot[who] || '') {
     const r = { c: setCode(s), sn: s.name, n: c.n, nm: c.name, p, v: null };
     const have = (A.box(who)?.rows || []).find(x => A.key(x) === A.key(r)); if (have) r.v = have.v ?? null;
     const had = !!to && A.spare(who, r) > 0;
-    change(who, r, 1); if (to) { A.deckAdd(to, r, 1); A.draw(); } added++; last = { who, r, c, s, d: have?.d, to, had, box: true }; shown(); if (r.v === null) price(last);
+    change(who, r, 1, null, pl); if (to) { A.deckAdd(to, r, 1); A.draw(); } added++; last = { who, r, c, s, d: have?.d, to, had, box: true, pl }; shown(); if (r.v === null) price(last);
   }
   /* take back the last add, from the deck too */
-  function back(o) { if (o.to) A.deckAdd(o.to, o.r, -1); if (o.box) change(o.who, o.r, -1, o.d); else A.draw(); }
+  function back(o) { if (o.to) A.deckAdd(o.to, o.r, -1); if (o.box) change(o.who, o.r, -1, o.d, o.pl); else A.draw(); }
   function shown() {
     const { r, c } = last, q = A.box(last.who)?.rows.find(x => A.key(x) === A.key(r))?.q || 0, F = A.fins(c, r.p);
     say(last.to ? `${A.size(last.to)} of 60 cards in ${A.deck(last.to)?.name || 'the deck'}.` : `${added} added. The last one went to ${A.people().find(([i]) => i === last.who)?.[1] || 'the box'}.`);
-    $('sout').innerHTML = `<div class="got">${img(c)}<div><b>Added ${A.esc(c.name)}</b><br>${A.esc(r.c)} ${A.esc(A.num(r.n))}, ${A.esc(A.fin(c, r.p))}. You have ${q}.${c.on ? `<br>Printed name: ${A.esc(c.on)}` : ''}</div></div>${F.length > 1 ? `<p style="margin-bottom:8px">Which version is it?</p><div class="row" role="group" aria-label="Version" style="margin-bottom:14px">${F.map((p, i) => `<button class="b fin" data-fin="${i}" aria-pressed="${p === r.p}">${A.esc(A.fin(c, p))}</button>`).join('')}</div>` : ''}<div class="row" style="margin-bottom:12px"><button class="b" data-s="undo">Undo</button><button class="b" data-s="more">Add another copy</button>${last.had && last.box ? '<button class="b" data-s="owned">Already in my box</button>' : ''}</div>${last.had && last.box ? '<p style="margin-bottom:12px">You had a spare one of these. If this is that same card, tap "Already in my box" so it is not counted twice.</p>' : ''}`;
+    $('sout').innerHTML = `<div class="got">${img(c)}<div><b>Added ${A.esc(c.name)}</b><br>${A.esc(r.c)} ${A.esc(A.num(r.n))}, ${A.esc(A.fin(c, r.p))}. You have ${q}.${last.box && A.pname(last.who, last.pl) ? `<br>Stored: <b>${A.esc(A.pname(last.who, last.pl))}</b>` : ''}${c.on ? `<br>Printed name: ${A.esc(c.on)}` : ''}</div></div>${F.length > 1 ? `<p style="margin-bottom:8px">Which version is it?</p><div class="row" role="group" aria-label="Version" style="margin-bottom:14px">${F.map((p, i) => `<button class="b fin" data-fin="${i}" aria-pressed="${p === r.p}">${A.esc(A.fin(c, p))}</button>`).join('')}</div>` : ''}<div class="row" style="margin-bottom:12px"><button class="b" data-s="undo">Undo</button><button class="b" data-s="more">Add another copy</button>${last.had && last.box ? '<button class="b" data-s="owned">Already in my box</button>' : ''}</div>${last.had && last.box ? '<p style="margin-bottom:12px">You had a spare one of these. If this is that same card, tap "Already in my box" so it is not counted twice.</p>' : ''}`;
   }
 
   /* Japanese cards are priced in euros on Cardmarket, so they are turned into dollars at today's rate */
@@ -182,8 +182,15 @@
   function aim() {
     const P = A.people(), v = dk ? A.who + '|' + dk : A.who + '|';
     $('swho').innerHTML = P.map(([i, n]) => `<optgroup label="${A.esc(n)}">${[['', `For ${n}`], ...A.decks(i).map(([k, t]) => [k, `Deck: ${t}`]), ['+', `New deck for ${n}`]].map(([k, t]) => `<option value="${A.esc(i + '|' + k)}">${A.esc(t)}</option>`).join('')}</optgroup>`).join('');
-    $('swho').value = v;
+    $('swho').value = v; shelf();
   }
+  /* which container the cards are going into; it stays put until changed or the app closes */
+  function shelf() {
+    const L = A.places(A.who); if (!L.some(x => x.id === spot[A.who])) spot[A.who] = '';
+    $('splace').innerHTML = `<option value="">No container</option>${L.map(x => `<option value="${A.esc(x.id)}">In: ${A.esc(x.name)}</option>`).join('')}<option value="+">New container</option>`;
+    $('splace').value = spot[A.who];
+  }
+  function stow(id) { spot[A.who] = id; shelf(); say(id ? `Cards go in ${A.pname(A.who, id)}.` : 'Cards have no container.'); }
   async function open(to = null) {
     added = 0; queue = []; last = null; $('sout').innerHTML = ''; $('sq').value = ''; D.showModal(); dk = to; aim(); say(dk ? 'Cards go into this deck and the box. Fill the frame with one card.' : 'Fill the frame with one card and hold still.');
     camera(); tongue(); try { await index(); await ready(); if (lang !== 'en') await ready2(lang); } catch (e) { if (D.open) say('The card reader could not load. You can still type a name.'); }
@@ -197,18 +204,25 @@
   D.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const s = b.dataset.s;
     if (b.dataset.hit) { const h = hits[b.dataset.hit]; add(h.c, h.s); $('sq').value = ''; if (queue.length) next(); }
+    else if (s === 'newplace') { const id = A.addPlace(A.who, $('snew').value); if (!id) return $('snew').focus(); $('sout').innerHTML = ''; stow(id); }
     else if (s === 'close') D.close(); else if (s === 'snap') snap();
     else if (s === 'undo' && last) { back(last); added--; last = null; $('sout').innerHTML = ''; say('Removed.'); }
-    else if (s === 'more' && last) { const had = !!last.to && A.spare(last.who, last.r) > 0; last.d = Date.now(); change(last.who, last.r, 1); if (last.to) { A.deckAdd(last.to, last.r, 1); A.draw(); } last.had = had; last.box = true; added++; shown(); }
-    else if (s === 'owned' && last?.box) { change(last.who, last.r, -1, last.d); last.box = false; shown(); }
-    else if (b.dataset.fin && last) { const o = last, p = A.fins(o.c, o.r.p)[b.dataset.fin]; if (p !== o.r.p) { back(o); added--; add(o.c, o.s, p, o.who, o.to); } }
+    else if (s === 'more' && last) { const had = !!last.to && A.spare(last.who, last.r) > 0; last.d = Date.now(); change(last.who, last.r, 1, null, last.pl); if (last.to) { A.deckAdd(last.to, last.r, 1); A.draw(); } last.had = had; last.box = true; added++; shown(); }
+    else if (s === 'owned' && last?.box) { change(last.who, last.r, -1, last.d, last.pl); last.box = false; shown(); }
+    else if (b.dataset.fin && last) { const o = last, p = A.fins(o.c, o.r.p)[b.dataset.fin]; if (p !== o.r.p) { back(o); added--; add(o.c, o.s, p, o.who, o.to, o.pl); } }
     else if (s === 'energy') { const I = await index('en'); choose(I.all.filter(a => a.s.id === 'mee' && +a.c.n <= 8), 'Tap the Energy type to add one.'); }
   });
   $('swho').addEventListener('change', e => {
     const [p, k] = e.target.value.split('|'); if (p !== A.who) A.pick(p); dk = k === '+' ? A.makeDeck(p) : k || null; A.draw(); aim();
     say(dk ? `Cards go into ${A.deck(dk).name} and ${A.name}'s box.` : `Now adding to ${A.name}.`);
   });
+  $('splace').addEventListener('change', e => {
+    if (e.target.value !== '+') return stow(e.target.value);
+    shelf(); last = null; say('What is this box or tin called?');
+    $('sout').innerHTML = '<div class="sfind"><input id="snew" type="text" maxlength="40" placeholder="Pink Pikachu tin" aria-label="Container name"><button class="b go" data-s="newplace">Save</button></div>'; $('snew').focus();
+  });
   $('slang').addEventListener('change', e => speak(e.target.value));
+  D.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'snew') D.querySelector('[data-s=newplace]').click(); });
   $('sq').addEventListener('input', type);
   $('sfile').addEventListener('change', e => { queue.push(...e.target.files); e.target.value = ''; $('sout').innerHTML = ''; next(); });
   window.Scan = { open, prices, identify, sure, price: (who, r) => price({ who, r }) };
