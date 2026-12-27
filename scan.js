@@ -1,13 +1,13 @@
 /* Reads cards with the camera, adds them to the open box, and looks up prices. */
 {
   const $ = i => document.getElementById(i), A = window.App, D = $('scan'), OCR = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-  let ix = null, reader = null, stream = null, busy = false, last = null, added = 0, hits = [];
+  const IX = {}, KEY = 'card-language'; let lang = 'en', reader = null, reader2 = {}, stream = null, busy = false, last = null, added = 0, hits = [];
   const say = t => { $('smsg').textContent = t; };
-  const img = (c, small = 1) => { const u = A.pic(c, small); return u ? `<img alt="" loading="lazy" src="${A.esc(u)}">` : '<i></i>'; };
+  const img = (c, small = 1) => { const u = A.pic(c, small); return u ? `<img alt="" loading="lazy" src="${A.esc(u)}"${A.alt(c, small)}>` : '<i></i>'; };
   const setCode = s => s.code || s.id.toUpperCase();
 
   /* getting ready */
-  const index = async () => ix || (ix = await A.all().then(({ sets, cards }) => CardMatch.build(sets, cards)));
+  const index = async (g = lang) => IX[g] || (IX[g] = await A.all(g).then(({ sets, cards }) => CardMatch.build(sets, cards)));
   const script = src => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => { e.remove(); no(new Error('load')); }; document.head.append(e); });
   const ready = () => reader || (reader = (async () => {
     if (!window.Tesseract) await script(OCR);
@@ -15,6 +15,14 @@
     await w.setParameters({ tessedit_pageseg_mode: '11' });
     return w;
   })().catch(e => { reader = null; throw e; }));
+
+  /* a second reader for Japanese or Chinese letters, fetched the first time it is needed */
+  const ready2 = g => reader2[g] || (reader2[g] = (async () => {
+    if (!window.Tesseract) await script(OCR);
+    const w = await Tesseract.createWorker(g === 'ja' ? 'jpn' : 'chi_tra');
+    await w.setParameters({ tessedit_pageseg_mode: '11' });
+    return w;
+  })().catch(e => { delete reader2[g]; throw e; }));
 
   /* picture work: grey, stretched contrast, and close-ups of the name and corner */
   /* mode: grey, or dark / light to keep only letters darker / lighter than what is around them */
@@ -42,12 +50,25 @@
     g.putImageData(d, 0, 0); return c;
   }
   const sure = ([a, b]) => !!a && (a.exact ? a.sc > 5 && (!b || a.sc - b.sc >= 2.5) : a.sc > 8 && (!b || a.sc - b.sc >= 3.5));
-  async function identify(src, W, H, framed) {
-    const w = await ready(), t = async (b, px, m) => (await w.recognize(cut(src, W, H, b, px, m))).data.text, all = [0, 0, 1, 1], I = await index();
+  async function foreign(src, W, H, framed, g) {
+    const [w, w2, I] = await Promise.all([ready(), ready2(g), index(g)]), t = async (r, b, px, m) => (await r.recognize(cut(src, W, H, b, px, m))).data.text, all = [0, 0, 1, 1];
+    if (!framed) return CardMatch.asia(I, { text: await t(w2, all, 1800) + '\n' + await t(w2, all, 1800, 'dark'), corner: await t(w, all, 1800) + '\n' + await t(w, all, 1800, 'dark') });
+    const N = [.08, .02, .8, .13], K = [.03, .9, .5, .985], K2 = [.5, .9, .98, .985];
+    const name = await t(w2, N, 700, 'dark') + '\n' + await t(w2, N, 1000), corner = [await t(w, K, 1300), await t(w, K, 800, 'dark'), await t(w, K, 800, 'light')].join('\n');
+    const quick = CardMatch.asia(I, { name, corner }); if (sure(quick)) return quick;
+    return CardMatch.asia(I, { name, corner: corner + '\n' + await t(w, K2, 1300), text: await t(w2, all, 1300) });
+  }
+  async function identify(src, W, H, framed, g = lang) {
+    /* a photo already trimmed to the card can use the close-ups too */
+    if (!framed && W / H > .67 && W / H < .77) { const got = await identify(src, W, H, true, g); if (sure(got)) return got; }
+    if (g !== 'en') return foreign(src, W, H, framed, g);
+    const w = await ready(), t = async (b, px, m) => (await w.recognize(cut(src, W, H, b, px, m))).data.text, all = [0, 0, 1, 1], I = await index('en');
     if (!framed) { const text = await t(all, 1800, 'dark') + '\n' + await t(all, 1800), corner = text + '\n' + await t(all, 1800, 'light'); return CardMatch.find(I, { text, corner }, 12); }
     const N = [.08, .02, .8, .12], K = [.03, .9, .42, .985], name = await t(N, 700, 'dark') + '\n' + await t(N, 1200, 'dark'), corner = [await t(K, 1300), await t(K, 800, 'light'), await t(K, 800, 'dark')].join('\n');
     const quick = CardMatch.find(I, { name, corner }, 12); if (sure(quick)) return quick;
-    return CardMatch.find(I, { name, corner, text: await t(all, 1100) }, 12);
+    /* cards from before 2003 or so have the number at the bottom right */
+    const R = [.55, .9, .98, .985], right = [await t(R, 1000), await t(R, 800, 'dark')].join('\n');
+    return CardMatch.find(I, { name, corner: corner + '\n' + right, text: await t(all, 1100) }, 12);
   }
   async function look(src, W, H, framed) {
     say('Reading the card…');
@@ -59,7 +80,7 @@
   /* results */
   function choose(L, text) {
     hits = L; say(text); last = null;
-    $('sout').innerHTML = L.length ? `<div class="hits">${L.map((h, i) => `<button data-hit="${i}">${img(h.c)}${A.esc(h.c.name)}<br>${A.esc(setCode(h.s))} ${A.esc(A.num(h.c.n))}</button>`).join('')}</div>` : '';
+    $('sout').innerHTML = L.length ? `<div class="hits">${L.map((h, i) => `<button data-hit="${i}">${img(h.c)}${A.esc(h.c.name)}<br>${A.esc(h.s.l ? setCode(h.s) : h.s.name)} ${A.esc(A.num(h.c.n))}</button>`).join('')}</div>` : '';
   }
   function change(who, r, n) {
     const old = A.box(who) || {}, rows = structuredClone(old.rows || []), k = A.key(r), i = rows.findIndex(x => A.key(x) === k);
@@ -74,12 +95,24 @@
   function shown() {
     const { r, c } = last, q = A.box(last.who)?.rows.find(x => A.key(x) === A.key(r))?.q || 0, F = A.fins(c, r.p);
     say(`${added} added this time.`);
-    $('sout').innerHTML = `<div class="got">${img(c)}<div><b>Added ${A.esc(c.name)}</b><br>${A.esc(r.c)} ${A.esc(A.num(r.n))}, ${A.esc(A.fin(c, r.p))}. You have ${q}.</div></div>${F.length > 1 ? `<p style="margin-bottom:8px">Which version is it?</p><div class="row" role="group" aria-label="Version" style="margin-bottom:14px">${F.map((p, i) => `<button class="b fin" data-fin="${i}" aria-pressed="${p === r.p}">${A.esc(A.fin(c, p))}</button>`).join('')}</div>` : ''}<div class="row" style="margin-bottom:12px"><button class="b" data-s="undo">Undo</button><button class="b" data-s="more">Add another copy</button></div>`;
+    $('sout').innerHTML = `<div class="got">${img(c)}<div><b>Added ${A.esc(c.name)}</b><br>${A.esc(r.c)} ${A.esc(A.num(r.n))}, ${A.esc(A.fin(c, r.p))}. You have ${q}.${c.on ? `<br>Printed name: ${A.esc(c.on)}` : ''}</div></div>${F.length > 1 ? `<p style="margin-bottom:8px">Which version is it?</p><div class="row" role="group" aria-label="Version" style="margin-bottom:14px">${F.map((p, i) => `<button class="b fin" data-fin="${i}" aria-pressed="${p === r.p}">${A.esc(A.fin(c, p))}</button>`).join('')}</div>` : ''}<div class="row" style="margin-bottom:12px"><button class="b" data-s="undo">Undo</button><button class="b" data-s="more">Add another copy</button></div>`;
+  }
+
+  /* Japanese cards are priced in euros on Cardmarket, so they are turned into dollars at today's rate */
+  let rate = null;
+  const usd = () => rate || (rate = fetch('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=USD').then(x => x.json()).then(j => { if (!(j.rates?.USD > 0)) throw new Error('rate'); return j.rates.USD; }).catch(e => { rate = null; throw e; }));
+  async function japan(s, c, r) {
+    const x = await fetch(`https://api.tcgdex.net/v2/ja/cards/${encodeURIComponent(s.t + '-' + c.n)}`); if (!x.ok) return null;
+    const j = await x.json(); if (j.name !== c.on) return null;
+    const v = CardMatch.finishes(j.variants_detailed).find(f => f.p === r.p)?.v, m = v?.pricing?.cardmarket; if (!m || m.unit !== 'EUR') return null;
+    const ok = n => typeof n === 'number' && n > 0, L = ['trend', 'avg30', 'avg'], F = v.type === 'reverse' ? L.map(k => k + '-holo').concat(L) : L, k = F.find(k => ok(m[k]));
+    return k ? Math.round(m[k] * await usd() * 100) / 100 : null;
   }
 
   /* prices from TCGdex */
   async function fetchPrice(r) {
     const s = A.setOf(r), c = A.info(r); if (!s?.t || c.un) return null;
+    if (s.l) return s.l === 'ja' ? japan(s, c, r) : null;
     const id = c.tid || (/^\d+$/.test(c.n) ? c.n.padStart(s.z || 0, '0') : c.n), x = await fetch(`https://api.tcgdex.net/v2/en/cards/${encodeURIComponent(s.t + '-' + id)}`);
     if (!x.ok) return null;
     const j = await x.json(), plain = t => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -135,13 +168,19 @@
   let queue = [];
   const next = () => work(async () => { while (queue.length) { const f = queue.shift(); let b; try { b = await createImageBitmap(f); } catch (e) { say('That picture could not be opened.'); continue; } if (!await look(b, b.width, b.height, false)) break; } });
 
+  function tongue() { $('slang').value = lang; }
+  async function speak(g) {
+    lang = g; tongue(); try { localStorage.setItem(KEY, g); } catch (e) {} $('sout').innerHTML = ''; last = null; const L = { en: 'English', ja: 'Japanese', zh: 'Chinese' }[g]; say(`Getting ready for ${L} cards…`);
+    try { await index(g); await (g === 'en' ? ready() : ready2(g)); if (lang === g) { say(`Ready for ${L} cards.`); if ($('sq').value) type(); } } catch (e) { if (lang === g) say('Could not load those cards. Check your internet connection and try again.'); }
+  }
+  try { const g = localStorage.getItem(KEY); if (g === 'ja' || g === 'zh') lang = g; } catch (e) {}
   async function open() {
     added = 0; queue = []; last = null; $('sout').innerHTML = ''; $('sq').value = ''; D.showModal(); say(`Adding to ${A.name}. Fill the frame with one card and hold still.`);
-    camera(); try { await index(); await ready(); } catch (e) { if (D.open) say('The card reader could not load. You can still type a name.'); }
+    camera(); tongue(); try { await index(); await ready(); if (lang !== 'en') await ready2(lang); } catch (e) { if (D.open) say('The card reader could not load. You can still type a name.'); }
   }
   async function type() {
-    const q = $('sq').value.trim().toLowerCase(); if (q.length < 2) return; await index();
-    const w = q.split(/\s+/), L = ix.all.filter(a => { const t = `${a.c.name} ${setCode(a.s)} ${CardMatch.num(a.c.n)} ${a.s.name}`.toLowerCase(), T = t.split(/\s+/); return w.every(x => /^\d+(\/\d+)?$/.test(x) ? T.includes(CardMatch.num(x.split('/')[0])) : t.includes(x)); }).slice(0, 40);
+    const q = $('sq').value.trim().toLowerCase(); if (q.length < 2) return; const I = await index();
+    const w = q.split(/\s+/), L = I.all.filter(a => { const t = `${a.c.name} ${a.c.on || ''} ${setCode(a.s)} ${CardMatch.num(a.c.n)} ${a.s.name}`.toLowerCase(), T = t.split(/\s+/); return w.every(x => /^\d+(\/\d+)?$/.test(x) ? T.includes(CardMatch.num(x.split('/')[0])) : t.includes(x)); }).slice(0, 40);
     choose(L, L.length ? 'Tap the card to add it.' : 'No card matches that.');
   }
   D.addEventListener('close', () => { stop(); queue = []; });
@@ -152,8 +191,9 @@
     else if (s === 'undo' && last) { change(last.who, last.r, -1); added--; last = null; $('sout').innerHTML = ''; say('Removed.'); }
     else if (s === 'more' && last) { change(last.who, last.r, 1); added++; shown(); }
     else if (b.dataset.fin && last) { const o = last, p = A.fins(o.c, o.r.p)[b.dataset.fin]; if (p !== o.r.p) { change(o.who, o.r, -1); added--; add(o.c, o.s, p); } }
-    else if (s === 'energy') { await index(); choose(ix.all.filter(a => a.s.id === 'mee' && +a.c.n <= 8), 'Tap the Energy type to add one.'); }
+    else if (s === 'energy') { const I = await index('en'); choose(I.all.filter(a => a.s.id === 'mee' && +a.c.n <= 8), 'Tap the Energy type to add one.'); }
   });
+  $('slang').addEventListener('change', e => speak(e.target.value));
   $('sq').addEventListener('input', type);
   $('sfile').addEventListener('change', e => { queue.push(...e.target.files); e.target.value = ''; $('sout').innerHTML = ''; next(); });
   window.Scan = { open, prices, identify, sure, price: (who, r) => price({ who, r }) };

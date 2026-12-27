@@ -1,6 +1,9 @@
 /* Finds a card from the words a photo gives. Used by the scanner. */
 (root => {
   const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '');
+  const CJK = /[\u3041-\u3096\u30a1-\u30fa\u30fc\u4e00-\u9fff]/;
+  /* Japanese and Chinese have no spaces, so they are compared by pairs of letters */
+  const pairsOf = s => { const o = new Set(); for (const run of String(s || '').normalize('NFKC').replace(/\s+/g, '').split(/[^\u3041-\u3096\u30a1-\u30fa\u30fc\u4e00-\u9fff]+/)) for (let i = 0; i + 1 < run.length; i++) o.add(run.slice(i, i + 2)); return o; };
   const words = s => norm(s).match(/[a-z]{3,}/g) || [];
   const num = n => String(n ?? '').replace(/^0+(?=.)/, '');
   function build(sets, cardsBySet) {
@@ -42,19 +45,40 @@
     }
     return out.slice(0, limit);
   }
+  /* Japanese and Chinese cards: the printed number, the set code beside it, the name and the attack names */
+  function asia(ix, { text = '', name = '', corner = '' }, limit = 12) {
+    const J = pairsOf(name + '\n' + text), top = pairsOf(name), flat = norm(corner + '\n' + text), run = flat.replace(/[il|!]/g, '1').replace(/[oq]/g, '0').replace(/[ \t]/g, ''), out = [];
+    const pairs = [...run.matchAll(/(\d{1,3})[\/7](\d{2,3})(?!\d)/g)].map(m => [num(m[1]), num(m[2])]), code = flat.toUpperCase().replace(/[^A-Z0-9\n]/g, ' ');
+    for (const a of ix.all) {
+      if (!a.cj) { a.cj = [pairsOf(a.c.on), pairsOf((a.c.oa || '') + ' ' + [...(a.c.ab || []), ...(a.c.at || [])].filter(x => CJK.test(x.n)).map(x => x.n + ' ' + (x.x || '')).join(' ') + ' ' + (a.c.ru || []).filter(x => CJK.test(x)).join(' '))]; a.sc = a.s.t.replace(/[^A-Za-z0-9]/g, '').toUpperCase(); }
+      const part = (S, H) => { let n = 0; for (const x of S) if (H.has(x)) n++; return S.size ? n / S.size : 0; }, [N, T] = a.cj, n = num(a.c.n);
+      const nm = Math.max(part(N, J), part(N, top)), at = part(T, J); let sc = nm * 4 * Math.min(1, .5 + N.size / 6) + at * 4 * Math.min(1, .3 + T.size / 10), exact = false;
+      if (a.s.o && pairs.some(([p, o]) => p === n && o === num(a.s.o))) { sc += 4; exact = true; }
+      else if (a.s.o > 9 && nm > .4 && new RegExp('(^|\\D|0)' + n + '[^\\d\\n]?[71]?[^\\d\\n]?0*' + a.s.o + '(?!\\d)').test(run)) { sc += 3; exact = true; }
+      if (sc > 1.4 && a.sc.length > 2 && new RegExp('(^|[^A-Z0-9])' + a.sc + '([^A-Z0-9]|[A-Z]?( |$))').test(code)) sc += 2.5;
+      if (sc > 1.6) out.push({ c: a.c, s: a.s, sc, exact, hit: nm });
+    }
+    return out.sort((x, y) => y.sc - x.sc).slice(0, limit);
+  }
   /* the versions a card was printed in, named the way the box stores them */
   const FOIL = { pokeball: 'Poké Ball', masterball: 'Master Ball', loveball: 'Love Ball', duskball: 'Dusk Ball', friendball: 'Friend Ball', quickball: 'Quick Ball' };
-  const title = s => String(s).split('-').map(w => w === 'eb' ? 'EB' : w[0].toUpperCase() + w.slice(1)).join(' ');
+  const title = s => String(s).split('-').map(w => w === 'eb' ? 'EB' : w === 'wotc' ? 'Wizards' : w[0].toUpperCase() + w.slice(1)).join(' ');
+  /* world championship decks: a player's signature and another card back, so not the card itself */
+  const PLAYER = /^(jason-klaczynski|david-cohen|michael-pramawat|tsubasa-nakamura|dylan-lefavour|chris-fulop|yuta-komatsuda|takashi-yoneda|jimmy-ballard|stephen-silvestro|michael-gonzalez|reed-weichler|miska-saari|jun-hasebe|jeremy-scharff-kim|mychael-bryan|kevin-nguyen|jason-martinez|tsuguyoshi-yamato|tom-roos|hiroki-yano|yuka-furusawa|akira-miyazaki|ross-cawthon|paul-atanassov|jeremy-maron|tristan-robinson|gustavo-wada|curran-hill|christopher-kan|igor-costa|zachary-bokhari|shuto-itagaki|liao-fu-guan|chase-moloney|shao-tong-yen|gabriel-fernandez|sakuya-ota|jose-cruz-galindo-resendiz|jesse-parker)$/;
+  const SUB = { shadowless: 'Shadowless', '1999-2000-copyright': '1999-2000 print', 'no-rarity': 'No rarity symbol' };
   function finishes(list) {
-    const V = (Array.isArray(list) ? list : []).filter(v => v && ['normal', 'holo', 'reverse'].includes(v.type) && (!v.size || v.size === 'standard')), out = [];
-    const plain = v => !v.foil && !(v.stamp || []).length, base = V.find(v => plain(v) && v.type === 'normal') || V.find(v => plain(v) && v.type === 'holo') || V.find(v => v.type !== 'reverse' && !(v.stamp || []).length) || V.find(v => v.type !== 'reverse');
+    /* in older sets every reverse holo carries the set logo, so it only counts as a separate version beside a plain one */
+    const logo = (Array.isArray(list) ? list : []).some(v => v?.type === 'reverse' && !v.foil && !(v.stamp || []).length);
+    const V = (Array.isArray(list) ? list : []).filter(v => v && ['normal', 'holo', 'reverse'].includes(v.type) && (!v.size || v.size === 'standard') && !(v.stamp || []).some(s => PLAYER.test(s)) && (!v.subtype || v.subtype === 'unlimited' || SUB[v.subtype]))
+      .map(v => ({ v, type: v.type, foil: v.foil, sub: SUB[v.subtype], first: (v.stamp || []).some(s => /^1st.edition$/i.test(s)), stamp: (v.stamp || []).filter(s => !/^1st.edition$/i.test(s) && !(!logo && s === 'set-logo' && v.type === 'reverse')) })), out = [];
+    const plain = v => !v.foil && !v.stamp.length && !v.first && !v.sub, base = V.find(v => plain(v) && v.type === 'normal') || V.find(v => plain(v) && v.type === 'holo') || V.find(v => v.type !== 'reverse' && !v.stamp.length && !v.first) || V.find(v => v.type !== 'reverse');
     for (const v of V) {
-      const t = v.type === 'reverse' ? 'Reverse Holo' : v.type === 'holo' ? 'Holo' : '', st = (v.stamp || []).map(title).join(', ');
-      const l = ([v.foil && (FOIL[v.foil] || title(v.foil)), t].filter(Boolean).join(' ') || 'Regular') + (st ? ` (${st} stamp)` : ''), p = v === base ? 'Normal' : l;
-      if (!out.some(o => o.p === p)) out.push({ p, l, v });
+      const t = v.type === 'reverse' ? 'Reverse Holo' : v.type === 'holo' ? 'Holo' : '', x = [v.first && '1st Edition', !v.first && v.sub].filter(Boolean);
+      const l = ([v.foil && (FOIL[v.foil] || title(v.foil)), t, ...x].filter(Boolean).join(' ') || 'Regular') + (v.stamp.length ? ` (${v.stamp.map(title).join(', ')} stamp)` : ''), p = v === base ? 'Normal' : l;
+      if (!out.some(o => o.p === p)) out.push({ p, l, v: v.v });
     }
     if (!base) out.unshift({ p: 'Normal', l: 'Regular', v: null });
     return out;
   }
-  root.CardMatch = { build, find, num, finishes };
+  root.CardMatch = { build, find, asia, num, finishes };
 })(typeof window === 'undefined' ? globalThis : window);

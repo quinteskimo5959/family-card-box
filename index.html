@@ -83,7 +83,7 @@ dialog h2{padding-right:52px}.x{position:absolute;right:12px;top:12px;width:44px
 </section>
 </div></main>
 <dialog id="dlg" aria-labelledby="dt"></dialog><div id="toast" role="status" hidden></div>
-<script src="store.js?v=3"></script>
+<script src="store.js?v=4"></script>
 <script>{
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const TY={G:['Grass','#2f7d32'],R:['Fire','#c8441b'],W:['Water','#1c6fb5'],L:['Lightning','#96700a'],P:['Psychic','#87419b'],F:['Fighting','#9a4a26'],D:['Darkness','#38404f'],M:['Metal','#5d6e78'],N:['Dragon','#7a6a1f'],Y:['Fairy','#b8467f'],C:['Colorless','#77706c'],T:['Trainer','#0d7377']};
@@ -93,8 +93,8 @@ const money=n=>n===null||n===undefined?'No price':'$'+(+n||0).toFixed(2),num=n=>
 let tt;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,4500)};
 /* card library: loads only the sets this family owns */
 const plain=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
-async function loadSets(codes){try{if(!sets)sets=await (await fetch('data/sets.json?v=3')).json();
- const need=sets.filter(s=>codes.has(s.code)&&!lib[s.id]);await Promise.all(need.map(async s=>{const d=await (await fetch('data/'+s.id+'.json?v=3')).json(),m={};for(const c of d){c.set=s.name;m[num(c.n)]=c}lib[s.id]=m}));return need.length}catch(e){toast('Card details could not load. Your list still works.');return 0}}
+async function loadSets(codes){try{if(!sets)sets=await (await fetch('data/sets.json?v=4')).json();
+ const need=sets.filter(s=>codes.has(s.code)&&!lib[s.id]);const get=async s=>{const d=await (await fetch('data/'+s.id+'.json?v=4')).json(),m={};for(const c of d){c.set=s.name;m[num(c.n)]=c}lib[s.id]=m};let i=0;await Promise.all(Array.from({length:12},async()=>{while(i<need.length)await get(need[i++])}));return need.length}catch(e){toast('Card details could not load. Your list still works.');return 0}}
 function info(r){const n=num(String(r.n).split('/')[0]);let hit=null;if(sets)for(const s of sets)if(s.code===r.c&&lib[s.id]){const c=lib[s.id][n];if(c){if(plain(c.name).slice(0,5)===plain(r.nm).slice(0,5))return c;hit=hit||c}}
  if(hit&&(/^Basic \{/.test(r.nm)||sets.filter(s=>s.code===r.c).length===1))return hit;return {name:r.nm,s:/Energy/.test(r.nm)?'E':'?',t:/^Basic.*Energy/.test(r.nm)?['Basic']:[],set:r.sn,n:r.n,un:1}}
 const tcode=c=>c.s==='T'?'T':(c.ty||'C')[0],col=c=>(TY[tcode(c)]||TY.C)[1];
@@ -103,8 +103,10 @@ const fin=(c,p)=>p==='Normal'?c.bl||'Regular':p,fins=(c,p)=>{const L=[...(c.fi||
 const rows=p=>(S.boxes[p]?.rows||[]),mine=()=>Object.entries(S.decks).filter(([,d])=>d.person===who);
 function used(p,skip){const u={};for(const [i,d] of Object.entries(S.decks))if(d.person===p&&i!==skip)for(const r of d.cards||[])u[key(r)]=(u[key(r)]||0)+r.q;return u}
 const count=a=>a.reduce((n,r)=>n+r.q,0);
-function mini(r,q){const c=info(r),a=(c.at||[]).at(-1);return `<button class="c${/Reverse/.test(r.p)?' rev':''}" style="--t:${col(c)}" data-card="${E(key(r))}" aria-label="${E(c.name)}, ${q||r.q} owned"><span class="nm"><span>${E(c.name)}</span><span>${E(c.hp||'')}</span></span><span class="pic"><svg viewBox="0 0 100 100" aria-hidden="true"><path fill-rule="evenodd" d="${IC[tcode(c)]||IC.C}"/></svg></span><span class="ft"><span>${E(r.c)} ${E(num(r.n))}</span><span>${money(r.v)}</span></span>${pic(c)?`<img class="im" loading="lazy" alt="" src="${E(pic(c,1))}">`:''}${pic(c)?`<span class="pr">${money(r.v)}</span>`:''}${r.q>1?`<span class="q">×${+r.q}</span>`:''}</button>`}
-function pic(c,small){const u=c.img||'';if(!/^https:\/\/images\.(scrydex\.com|pokemontcg\.io)\//.test(u))return '';return small?u.replace(/\/large$/,'/small').replace(/_hires\.png$/,'.png'):u}
+function mini(r,q){const c=info(r),a=(c.at||[]).at(-1);return `<button class="c${/Reverse/.test(r.p)?' rev':''}" style="--t:${col(c)}" data-card="${E(key(r))}" aria-label="${E(c.name)}, ${q||r.q} owned"><span class="nm"><span>${E(c.name)}</span><span>${E(c.hp||'')}</span></span><span class="pic"><svg viewBox="0 0 100 100" aria-hidden="true"><path fill-rule="evenodd" d="${IC[tcode(c)]||IC.C}"/></svg></span><span class="ft"><span>${E(r.c)} ${E(num(r.n))}</span><span>${money(r.v)}</span></span>${pic(c)?`<img class="im" loading="lazy" alt="" src="${E(pic(c,1))}"${alt(c,1)}>`:''}${pic(c)?`<span class="pr">${money(r.v)}</span>`:''}${r.q>1?`<span class="q">×${+r.q}</span>`:''}</button>`}
+/* Japanese and Chinese cards with no picture show the matching English card's picture */
+const alt=(c,small)=>{const u=c.alt?pic({img:c.alt},small):'';return u?` data-alt="${E(u)}"`:''};
+function pic(c,small){const u=c.img||'';if(/^https:\/\/assets\.tcgdex\.net\//.test(u))return small?u.replace('/high.','/low.'):u;if(!/^https:\/\/images\.(scrydex\.com|pokemontcg\.io)\//.test(u))return '';return small?u.replace(/\/large$/,'/small').replace(/_hires\.png$/,'.png'):u}
 /* deck rules */
 function check(d){const L=(d.cards||[]).map(r=>({r,c:info(r)})),o=[],n=count(d.cards||[]);
  o.push(n===60?[1,'Exactly 60 cards']:[0,n<60?`Needs ${60-n} more to reach 60`:`${n-60} over the 60 limit`]);
@@ -123,7 +125,7 @@ function head(){const P=Object.entries(S.people).sort((a,b)=>(a[1].order||0)-(b[
  $('sum').innerHTML=R.length?`<b>${money(v)}</b><p>${count(R)} cards, ${mine().length} ${mine().length===1?'deck':'decks'}${dt?`. Prices from ${E(dt)}`:''}</p>`:`<b>${E(S.people[who].name)}</b><p>No cards yet. Scan cards or load a Sorted file to fill this box.</p>`;
  const top=[...R].sort((a,b)=>(b.v||0)-(a.v||0)).slice(0,4);$('fan').innerHTML=top.map(r=>mini(r)).join('');[...$('fan').children].forEach((e,i,a)=>{e.style.transform=`rotate(${(i-(a.length-1)/2)*7}deg)`})}
 function cards(){const R=rows(who),q=$('q').value.trim().toLowerCase(),f=$('ft').value,s=$('so').value;
- const L=R.map(r=>({r,c:info(r)})).filter(({r,c})=>(!f||(f==='E'?c.s==='E':f===tcode(c)&&c.s!=='E'))&&(!q||(c.name+' '+r.nm+' '+r.c+' '+num(r.n)+' '+JSON.stringify([c.at,c.ab,c.ru])).toLowerCase().includes(q)));
+ const L=R.map(r=>({r,c:info(r)})).filter(({r,c})=>(!f||(f==='E'?c.s==='E':f===tcode(c)&&c.s!=='E'))&&(!q||(c.name+' '+(c.on||'')+' '+r.nm+' '+r.c+' '+num(r.n)+' '+JSON.stringify([c.at,c.ab,c.ru])).toLowerCase().includes(q)));
  L.sort((a,b)=>s==='v'?(b.r.v||0)-(a.r.v||0):s==='n'?a.c.name.localeCompare(b.c.name):s==='q'?b.r.q-a.r.q:(a.r.c.localeCompare(b.r.c)||parseInt(num(a.r.n))-parseInt(num(b.r.n))));
  $('cnt').textContent=R.length?`${count(L.map(x=>x.r))} cards shown. Tap one for its full text.`:'';
  $('grid').innerHTML=L.slice(0,limit).map(x=>mini(x.r)).join('');$('more').hidden=L.length<=limit}
@@ -144,9 +146,13 @@ const put=(col,id,d)=>{const m={people:S.people,boxes:S.boxes,decks:S.decks}[col
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const D=$('dlg'),open=h=>{D.innerHTML='<button class="x" data-do="shut" aria-label="Close">×</button>'+h;if(!D.open)D.showModal();D.scrollTop=0};
 const pip=t=>`<span class="pip" style="--t:${(TY[t]||TY.C)[1]}" title="${(TY[t]||TY.C)[0]}">${t==='C'?'★':t}</span>`,pips=s=>[...(s||'')].map(pip).join('');
+/* what a Japanese or Chinese card says, in English */
+const orig=c=>[c.on,...[...(c.ab||[]),...(c.at||[])].map(a=>[a.n,a.x].filter(Boolean).join('\n')),...(c.ru||[])].filter(Boolean).join('\n\n');
+const tran=c=>`<div class="at"><p>Printed name: <b>${E(c.on)}</b></p>${c.tr===2?'<p class="dim">The text below is the official wording from the matching English card.</p>':`<p>${c.tr?'No matching English card was found, so the text below is as printed.':'No English name was found for this one.'} <a target="_blank" rel="noopener" href="https://translate.google.com/?sl=auto&amp;tl=en&amp;op=translate&amp;text=${E(encodeURIComponent(orig(c)))}">Translate it with Google</a></p>`}</div>`;
 function show(k){const r=rows(who).find(x=>key(x)===k)||(S.decks[deck]?.cards||[]).find(x=>key(x)===k);if(!r)return;const c=info(r),same=rows(who).filter(x=>x.c===r.c&&num(x.n)===num(r.n)),inD=mine().filter(([,d])=>(d.cards||[]).some(x=>key(x)===k));
  const img=pic(c);
- open(`<h2 id="dt">${E(c.name)}</h2><p class="dim">${[(c.t||[]).join(', '),c.ty&&(TY[c.ty[0]]||[])[0],c.hp&&c.hp+' HP',c.ev&&'Evolves from '+c.ev].filter(Boolean).map(E).join(' · ')}</p>${img?`<img class="big" alt="Picture of ${E(c.name)}" src="${E(img)}">`:''}
+ open(`<h2 id="dt">${E(c.name)}</h2><p class="dim">${[(c.t||[]).join(', '),c.ty&&(TY[c.ty[0]]||[])[0],c.hp&&c.hp+' HP',c.ev&&'Evolves from '+c.ev].filter(Boolean).map(E).join(' · ')}</p>${img?`<img class="big" alt="Picture of ${E(c.name)}" src="${E(img)}"${alt(c)}>`:''}
+ ${c.on?tran(c):''}
  ${(c.ab||[]).map(a=>`<div class="at"><div class="h"><span>Ability: ${E(a.n)}</span></div><p>${E(a.x)}</p></div>`).join('')}${(c.at||[]).map(a=>`<div class="at"><div class="h"><span>${a.c?pips(a.c):'<span class="dim">Free </span>'} ${E(a.n)}</span><span>${E(a.d||'')}</span></div>${a.x?`<p>${E(a.x)}</p>`:''}</div>`).join('')}
  ${(c.ru||[]).length?`<div class="at">${c.ru.map(x=>`<p>${E(x)}</p>`).join('')}</div>`:''}${c.un?'<div class="at"><p>No card text found for this one, so only the details from Sorted are shown.</p></div>':''}
  ${c.s==='P'&&!c.un?`<div class="at row"><span>Weakness ${c.w?pip(c.w[0])+E(c.w.slice(1)):'none'}</span><span>Resistance ${c.r?pip(c.r[0])+E(c.r.slice(1)):'none'}</span><span>Retreat ${c.rc?pips('C'.repeat(c.rc)):'free'}</span></div>`:''}
@@ -204,12 +210,12 @@ for(const i of ['q','ft','so'])$(i).addEventListener('input',()=>{limit=60;cards
 $('dname').addEventListener('change',()=>{const o=S.decks[deck];if(o)put('decks',deck,{...o,name:$('dname').value.trim()||'Untitled deck'})});
 $('dnote').addEventListener('change',()=>{const o=S.decks[deck];if(o)put('decks',deck,{...o,notes:$('dnote').value})});
 /* a picture that fails to load falls back to the drawn card */
-document.addEventListener('error',e=>{if(e.target.matches?.('.im,.big'))e.target.remove()},true);
+document.addEventListener('error',e=>{const t=e.target;if(!t.matches?.('img'))return;if(t.dataset.alt){t.src=t.dataset.alt;delete t.dataset.alt;if(t.matches('.big'))t.insertAdjacentHTML('afterend','<p class="dim">No picture of this printing, so this is the English card.</p>')}else if(t.matches('.im,.big'))t.remove()},true);
 $('ft').insertAdjacentHTML('beforeend',Object.entries(TY).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')+'<option value="E">Energy</option>');
 /* what the scanner needs */
 window.App={fin,fins,toast,esc:E,key,num,pic,info,draw,get who(){return who},get name(){return S.people[who]?.name},rows:()=>rows(who),box:p=>S.boxes[p],put,
  today:()=>new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}),
- all:async()=>{if(!sets)sets=await (await fetch('data/sets.json?v=3')).json();await loadSets(new Set(sets.map(s=>s.code)));return {sets,cards:Object.fromEntries(sets.map(s=>[s.id,Object.values(lib[s.id]||{})]))}},
+ all:async(g='en')=>{if(!sets)sets=await (await fetch('data/sets.json?v=4')).json();const X=sets.filter(s=>g==='en'?!s.l:g==='ja'?s.l==='ja':s.l==='tw'||s.l==='cn');await loadSets(new Set(X.map(s=>s.code)));if(X.some(s=>!lib[s.id]))throw new Error('data');return {sets:X,cards:Object.fromEntries(X.map(s=>[s.id,Object.values(lib[s.id])]))}},alt,
  setOf:r=>{const c=info(r);return (sets||[]).find(s=>s.code===r.c&&lib[s.id]&&Object.values(lib[s.id]).includes(c))}};
 window.claude?.hot?.snapshot?.(()=>({who,view,deck}));
 const boot=h=>{who=h?.who||null;view=h?.view||'cards';deck=h?.deck||null};window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
@@ -224,11 +230,11 @@ const boot=h=>{who=h?.who||null;view=h?.view||'cards';deck=h?.deck||null};window
 .guide{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:min(88%,calc((100vw - 32px)*1.397));aspect-ratio:63/88;border:3px solid #fff;border-radius:16px;box-shadow:0 0 0 2000px #0008}
 .cam p{position:absolute;left:16px;right:16px;top:45%;text-align:center}.cam .x{top:calc(12px + env(safe-area-inset-top,0px));color:#fff;background:#171213d9;z-index:2}
 .pan{padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));height:min(370px,48dvh);overflow:auto}.pan .b{background:none;color:#fff;border-color:#ffffff80}.pan .b.go{background:var(--pink);border-color:var(--pink)}
-.pan input[type=search]{background:#2a2224;border-color:#ffffff50;color:#fff}.hits{display:flex;gap:10px;overflow-x:auto;padding:12px 0 4px}.hits button{flex:none;width:104px;padding:0;border:0;background:none;color:#fff;font-size:13px;line-height:1.25;text-align:left;cursor:pointer}.hits img,.hits i{display:block;width:104px;aspect-ratio:5/7;border-radius:8px;background:#443839;object-fit:cover;margin-bottom:4px}
+.pan input[type=search]{background:#2a2224;border-color:#ffffff50;color:#fff}#slang{width:auto;background:#2a2224;color:#fff;border-color:#ffffff80;border-radius:24px}.hits{display:flex;gap:10px;overflow-x:auto;padding:12px 0 4px}.hits button{flex:none;width:104px;padding:0;border:0;background:none;color:#fff;font-size:13px;line-height:1.25;text-align:left;cursor:pointer}.hits img,.hits i{display:block;width:104px;aspect-ratio:5/7;border-radius:8px;background:#443839;object-fit:cover;margin-bottom:4px}
 .fin{padding:8px 14px!important}.fin[aria-pressed=true]{background:#fff!important;color:#171213!important}.got{display:flex;gap:12px;align-items:center;margin-bottom:12px}.got img{width:62px;border-radius:6px}.msg{margin-bottom:10px;min-height:48px}
 </style>
 <dialog id="scan" aria-label="Scan cards"><div class="cam"><button class="x" data-s="close" aria-label="Close scanner">×</button><video id="vid" playsinline muted autoplay></video><div class="guide" id="guide"></div><p id="cmsg" hidden></p></div>
 <div class="pan"><div class="msg" id="smsg" role="status"></div>
-<div class="row"><button class="b go" data-s="snap" id="snap">Take picture</button><label class="b" style="cursor:pointer">Choose photos<input id="sfile" type="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;min-height:1px;height:1px;padding:0"></label><button class="b" data-s="energy">Add Energy</button></div>
+<div class="row"><button class="b go" data-s="snap" id="snap">Take picture</button><label class="b" style="cursor:pointer">Choose photos<input id="sfile" type="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;min-height:1px;height:1px;padding:0"></label><button class="b" data-s="energy">Add Energy</button><select id="slang" aria-label="Card language"><option value="en">English cards</option><option value="ja">Japanese cards</option><option value="zh">Chinese cards</option></select></div>
 <input id="sq" type="search" placeholder="Or type a name or number" aria-label="Find a card by name or number" style="margin:12px 0"><div id="sout"></div></div></dialog>
-<script src="match.js?v=3"></script><script src="scan.js?v=3"></script></body></html>
+<script src="match.js?v=4"></script><script src="scan.js?v=4"></script></body></html>
