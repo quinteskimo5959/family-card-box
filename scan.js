@@ -17,28 +17,43 @@
   })().catch(e => { reader = null; throw e; }));
 
   /* picture work: grey, stretched contrast, and close-ups of the name and corner */
-  function cut(src, W, H, [x0, y0, x1, y1], w) {
+  /* mode: grey, or dark / light to keep only letters darker / lighter than what is around them */
+  function cut(src, W, H, [x0, y0, x1, y1], w, mode) {
     const sx = x0 * W, sy = y0 * H, sw = (x1 - x0) * W, sh = (y1 - y0) * H, c = document.createElement('canvas');
     c.width = w; c.height = Math.round(w * sh / sw);
-    const g = c.getContext('2d', { willReadFrequently: true });
-    g.imageSmoothingQuality = 'high'; g.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
-    const d = g.getImageData(0, 0, c.width, c.height), p = d.data, hist = new Uint32Array(256);
-    for (let i = 0; i < p.length; i += 4) { const v = (p[i] * 77 + p[i + 1] * 150 + p[i + 2] * 29) >> 8; p[i] = v; hist[v]++; }
-    const n = p.length / 400; let lo = 0, hi = 255;
-    for (let t = 0; lo < 254 && (t += hist[lo]) < n; lo++); for (let t = 0; hi > lo + 1 && (t += hist[hi]) < n; hi--);
-    for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = Math.max(0, Math.min(255, (p[i] - lo) * 255 / (hi - lo)));
+    const g = c.getContext('2d', { willReadFrequently: true }), h = c.height;
+    g.imageSmoothingQuality = 'high'; g.drawImage(src, sx, sy, sw, sh, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h), p = d.data, G = new Float32Array(w * h), hist = new Uint32Array(256);
+    for (let i = 0; i < G.length; i++) { const v = (p[i * 4] * 77 + p[i * 4 + 1] * 150 + p[i * 4 + 2] * 29) >> 8; G[i] = v; hist[v]++; }
+    const set = (i, v) => { p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = v; };
+    if (mode) {
+      const S = new Float64Array((w + 1) * (h + 1)), r = Math.max(8, Math.round((x1 - x0 > .9 ? .03 : .2) * h));
+      for (let y = 0; y < h; y++) for (let x = 0, t = 0; x < w; x++) { t += G[y * w + x]; S[(y + 1) * (w + 1) + x + 1] = S[y * (w + 1) + x + 1] + t; }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const X0 = Math.max(0, x - r), X1 = Math.min(w, x + r + 1), Y0 = Math.max(0, y - r), Y1 = Math.min(h, y + r + 1), q = w + 1;
+        const m = (S[Y1 * q + X1] - S[Y0 * q + X1] - S[Y1 * q + X0] + S[Y0 * q + X0]) / ((X1 - X0) * (Y1 - Y0)), v = G[y * w + x];
+        set(y * w + x, (mode === 'dark' ? v < m - 12 : v > m + 12) ? 0 : 255);
+      }
+    } else {
+      const n = G.length / 100; let lo = 0, hi = 255;
+      for (let t = 0; lo < 254 && (t += hist[lo]) < n; lo++); for (let t = 0; hi > lo + 1 && (t += hist[hi]) < n; hi--);
+      for (let i = 0; i < G.length; i++) set(i, Math.max(0, Math.min(255, (G[i] - lo) * 255 / (hi - lo))));
+    }
     g.putImageData(d, 0, 0); return c;
   }
-  async function read(src, W, H, framed) {
-    const w = await ready(), t = async (b, px) => (await w.recognize(cut(src, W, H, b, px))).data.text;
-    if (framed) return { text: await t([0, 0, 1, 1], 1100), name: await t([.08, .02, .8, .12], 1200), corner: await t([.03, .9, .42, .985], 1300) };
-    const text = await t([0, 0, 1, 1], 1800); return { text, corner: text };
+  const sure = ([a, b]) => !!a && (a.exact ? a.sc > 5 && (!b || a.sc - b.sc >= 2.5) : a.sc > 8 && (!b || a.sc - b.sc >= 3.5));
+  async function identify(src, W, H, framed) {
+    const w = await ready(), t = async (b, px, m) => (await w.recognize(cut(src, W, H, b, px, m))).data.text, all = [0, 0, 1, 1], I = await index();
+    if (!framed) { const text = await t(all, 1800, 'dark') + '\n' + await t(all, 1800), corner = text + '\n' + await t(all, 1800, 'light'); return CardMatch.find(I, { text, corner }, 12); }
+    const N = [.08, .02, .8, .12], K = [.03, .9, .42, .985], name = await t(N, 700, 'dark') + '\n' + await t(N, 1200, 'dark'), corner = [await t(K, 1300), await t(K, 800, 'light'), await t(K, 800, 'dark')].join('\n');
+    const quick = CardMatch.find(I, { name, corner }, 12); if (sure(quick)) return quick;
+    return CardMatch.find(I, { name, corner, text: await t(all, 1100) }, 12);
   }
   async function look(src, W, H, framed) {
     say('Reading the card…');
-    const got = CardMatch.find(await index(), await read(src, W, H, framed), 12), [a, b] = got;
-    if (a?.exact && a.sc > 5 && (!b || a.sc - b.sc >= 2.5)) { add(a.c, a.s); return true; }
-    choose(got, got.length ? 'Which one is it?' : 'Could not read that one. Move closer, avoid glare, or type the name.'); return false;
+    const got = await identify(src, W, H, framed), [a] = got;
+    if (sure(got)) { add(a.c, a.s); return true; }
+    choose(got, got.energy ? 'That looks like basic Energy. Which type?' : got.length ? 'Which one is it?' : 'Could not read that one. Move closer, avoid glare, or type the name.'); return false;
   }
 
   /* results */
@@ -57,9 +72,9 @@
     change(who, r, 1); added++; last = { who, r, c, s }; shown(); if (r.v === null) price(last);
   }
   function shown() {
-    const { r, c } = last, rev = /Reverse/.test(r.p), q = A.box(last.who)?.rows.find(x => A.key(x) === A.key(r))?.q || 0;
+    const { r, c } = last, q = A.box(last.who)?.rows.find(x => A.key(x) === A.key(r))?.q || 0, F = A.fins(c, r.p);
     say(`${added} added this time.`);
-    $('sout').innerHTML = `<div class="got">${img(c)}<div><b>Added ${A.esc(c.name)}</b><br>${A.esc(r.c)} ${A.esc(A.num(r.n))}${rev ? ', reverse holo' : ''}. You have ${q}.</div></div><div class="row" style="margin-bottom:12px"><button class="b" data-s="undo">Undo</button>${/Energy/.test(c.name) ? '' : `<button class="b" data-s="rev">${rev ? 'Not a reverse holo' : 'It is a reverse holo'}</button>`}<button class="b" data-s="more">Add another copy</button></div>`;
+    $('sout').innerHTML = `<div class="got">${img(c)}<div><b>Added ${A.esc(c.name)}</b><br>${A.esc(r.c)} ${A.esc(A.num(r.n))}, ${A.esc(A.fin(c, r.p))}. You have ${q}.</div></div>${F.length > 1 ? `<p style="margin-bottom:8px">Which version is it?</p><div class="row" role="group" aria-label="Version" style="margin-bottom:14px">${F.map((p, i) => `<button class="b fin" data-fin="${i}" aria-pressed="${p === r.p}">${A.esc(A.fin(c, p))}</button>`).join('')}</div>` : ''}<div class="row" style="margin-bottom:12px"><button class="b" data-s="undo">Undo</button><button class="b" data-s="more">Add another copy</button></div>`;
   }
 
   /* prices from TCGdex */
@@ -69,6 +84,9 @@
     if (!x.ok) return null;
     const j = await x.json(), plain = t => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     if (!/Energy/.test(c.name) && plain(j.name).slice(0, 5) !== plain(c.name).slice(0, 5)) return null;
+    const hit = CardMatch.finishes(j.variants_detailed).find(f => f.p === r.p);
+    if (hit?.v) { const o = Object.values(hit.v.pricing?.tcgplayer || {}).find(o => typeof o?.marketPrice === 'number'); if (o) return o.marketPrice; }
+    if (r.p !== 'Normal' && r.p !== 'Reverse Holo') return null;
     const t = { ...(j.pricing?.tcgplayer || {}) }, m = k => t[k]?.marketPrice ?? null;
     const v = /Reverse/.test(r.p) ? m('reverse-holofoil') ?? m('reverse') : m('normal') ?? m('holofoil') ?? m('holo');
     return typeof v === 'number' && isFinite(v) ? v : null;
@@ -133,10 +151,10 @@
     else if (s === 'close') D.close(); else if (s === 'snap') snap();
     else if (s === 'undo' && last) { change(last.who, last.r, -1); added--; last = null; $('sout').innerHTML = ''; say('Removed.'); }
     else if (s === 'more' && last) { change(last.who, last.r, 1); added++; shown(); }
-    else if (s === 'rev' && last) { const o = last; change(o.who, o.r, -1); added--; add(o.c, o.s, /Reverse/.test(o.r.p) ? 'Normal' : 'Reverse Holo'); }
+    else if (b.dataset.fin && last) { const o = last, p = A.fins(o.c, o.r.p)[b.dataset.fin]; if (p !== o.r.p) { change(o.who, o.r, -1); added--; add(o.c, o.s, p); } }
     else if (s === 'energy') { await index(); choose(ix.all.filter(a => a.s.id === 'mee' && +a.c.n <= 8), 'Tap the Energy type to add one.'); }
   });
   $('sq').addEventListener('input', type);
   $('sfile').addEventListener('change', e => { queue.push(...e.target.files); e.target.value = ''; $('sout').innerHTML = ''; next(); });
-  window.Scan = { open, prices };
+  window.Scan = { open, prices, identify, sure, price: (who, r) => price({ who, r }) };
 }

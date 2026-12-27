@@ -98,6 +98,8 @@ async function loadSets(codes){try{if(!sets)sets=await (await fetch('data/sets.j
 function info(r){const n=num(String(r.n).split('/')[0]);let hit=null;if(sets)for(const s of sets)if(s.code===r.c&&lib[s.id]){const c=lib[s.id][n];if(c){if(plain(c.name).slice(0,5)===plain(r.nm).slice(0,5))return c;hit=hit||c}}
  if(hit&&(/^Basic \{/.test(r.nm)||sets.filter(s=>s.code===r.c).length===1))return hit;return {name:r.nm,s:/Energy/.test(r.nm)?'E':'?',t:/^Basic.*Energy/.test(r.nm)?['Basic']:[],set:r.sn,n:r.n,un:1}}
 const tcode=c=>c.s==='T'?'T':(c.ty||'C')[0],col=c=>(TY[tcode(c)]||TY.C)[1];
+/* the box stores "Normal" for a card's standard version, which is a holo for many cards */
+const fin=(c,p)=>p==='Normal'?c.bl||'Regular':p,fins=(c,p)=>{const L=[...(c.fi||['Normal','Reverse Holo'])];if(p&&!L.includes(p))L.push(p);return L};
 const rows=p=>(S.boxes[p]?.rows||[]),mine=()=>Object.entries(S.decks).filter(([,d])=>d.person===who);
 function used(p,skip){const u={};for(const [i,d] of Object.entries(S.decks))if(d.person===p&&i!==skip)for(const r of d.cards||[])u[key(r)]=(u[key(r)]||0)+r.q;return u}
 const count=a=>a.reduce((n,r)=>n+r.q,0);
@@ -131,7 +133,7 @@ function decks(){const o=deck&&S.decks[deck];$('deckList').hidden=!!o;$('deck').
  const k=check(o);$('dstat').innerHTML=`<h2>${k.n} of 60</h2>${bar(k.g)}<ul class="chk">${k.o.map(([g,t])=>`<li class="${g?'':'no'}">${E(t)}</li>`).join('')}</ul>`;
  const G={P:'Pokémon',T:'Trainers',E:'Energy'},u=used(who),own={};for(const r of rows(who))own[key(r)]=r.q;const L=(o.cards||[]).map(r=>({r,c:info(r)}));
  $('din').innerHTML=Object.entries(G).map(([g,t])=>{const X=L.filter(x=>(x.c.s in G?x.c.s:'T')===g).sort((a,b)=>tcode(a.c).localeCompare(tcode(b.c))||a.c.name.localeCompare(b.c.name));return X.length?`<h3>${t} (${count(X.map(x=>x.r))})</h3>`+X.map(x=>line(x.r,x.c,x.r.q,(own[key(x.r)]||0)-(u[key(x.r)]||0))).join(''):''}).join('')||'<p class="dim">Empty. Add cards from the box.</p>';adds()}
-const line=(r,c,q,free)=>`<div class="ln"><button class="t" style="--t:${col(c)}" data-card="${E(key(r))}">${E(c.name)}<small>${E(r.c)} ${E(num(r.n))}${/Reverse/.test(r.p)?', reverse holo':''}${free>0?`, ${free} free`:''}</small></button><span class="st"><button data-q="-1" data-k="${E(key(r))}" aria-label="Remove one ${E(c.name)}" ${q?'':'disabled'}>−</button><b>${q}</b><button data-q="1" data-k="${E(key(r))}" aria-label="Add one ${E(c.name)}" ${free>0?'':'disabled'}>+</button></span></div>`;
+const line=(r,c,q,free)=>`<div class="ln"><button class="t" style="--t:${col(c)}" data-card="${E(key(r))}">${E(c.name)}<small>${E(r.c)} ${E(num(r.n))}${r.p==='Normal'&&!c.bl?'':', '+E(fin(c,r.p))}${free>0?`, ${free} free`:''}</small></button><span class="st"><button data-q="-1" data-k="${E(key(r))}" aria-label="Remove one ${E(c.name)}" ${q?'':'disabled'}>−</button><b>${q}</b><button data-q="1" data-k="${E(key(r))}" aria-label="Add one ${E(c.name)}" ${free>0?'':'disabled'}>+</button></span></div>`;
 function adds(){const o=S.decks[deck];if(!o)return;const u=used(who),q=$('aq').value.trim().toLowerCase(),inn={};for(const r of o.cards||[])inn[key(r)]=r.q;
  const L=rows(who).map(r=>({r,c:info(r),f:r.q-(u[key(r)]||0)})).filter(x=>x.f>0&&!inn[key(x.r)]&&(!q||(x.c.name+' '+JSON.stringify([x.c.at,x.c.ab,x.c.ru])+(TY[tcode(x.c)]||[''])[0]).toLowerCase().includes(q))).sort((a,b)=>tcode(a.c).localeCompare(tcode(b.c))||a.c.name.localeCompare(b.c.name));
  $('dadd').innerHTML=L.slice(0,60).map(x=>line(x.r,x.c,0,x.f)).join('')+(L.length>60?`<p class="dim">${L.length-60} more. Search to narrow it down.</p>`:'')||'<p class="dim">No free cards match.</p>'}
@@ -148,7 +150,12 @@ function show(k){const r=rows(who).find(x=>key(x)===k)||(S.decks[deck]?.cards||[
  ${(c.ab||[]).map(a=>`<div class="at"><div class="h"><span>Ability: ${E(a.n)}</span></div><p>${E(a.x)}</p></div>`).join('')}${(c.at||[]).map(a=>`<div class="at"><div class="h"><span>${a.c?pips(a.c):'<span class="dim">Free </span>'} ${E(a.n)}</span><span>${E(a.d||'')}</span></div>${a.x?`<p>${E(a.x)}</p>`:''}</div>`).join('')}
  ${(c.ru||[]).length?`<div class="at">${c.ru.map(x=>`<p>${E(x)}</p>`).join('')}</div>`:''}${c.un?'<div class="at"><p>No card text found for this one, so only the details from Sorted are shown.</p></div>':''}
  ${c.s==='P'&&!c.un?`<div class="at row"><span>Weakness ${c.w?pip(c.w[0])+E(c.w.slice(1)):'none'}</span><span>Resistance ${c.r?pip(c.r[0])+E(c.r.slice(1)):'none'}</span><span>Retreat ${c.rc?pips('C'.repeat(c.rc)):'free'}</span></div>`:''}
- <div class="at"><p>${E(c.set||r.sn||r.c)}, number ${E(r.n)}${c.ra?', '+E(c.ra):''}${c.ar?'. Art by '+E(c.ar):''}</p>${same.map(x=>`<p><b>${x.q} ${x.p==='Normal'?'standard':E(x.p.toLowerCase())}</b> at ${money(x.v)} each</p>`).join('')}${inD.length?`<p>In ${inD.map(([,d])=>E(d.name)).join(', ')}</p>`:''}</div>`)}
+ <div class="at"><p>${E(c.set||r.sn||r.c)}, number ${E(r.n)}${c.ra?', '+E(c.ra):''}${c.ar?'. Art by '+E(c.ar):''}</p>${same.map(x=>`<p style="margin-top:8px"><b>${x.q} ${E(fin(c,x.p))}</b>, ${money(x.v)}${x.v==null?'':' each'}</p>${fins(c,x.p).length>1?`<label class="fld" style="margin:4px 0 10px"><span>${x.q>1?'Change one to':'Change version'}</span><select data-fin="${E(key(x))}">${fins(c,x.p).map(p=>`<option value="${E(p)}"${p===x.p?' selected':''}>${E(fin(c,p))}</option>`).join('')}</select></label>`:''}`).join('')}${inD.length?`<p>In ${inD.map(([,d])=>E(d.name)).join(', ')}</p>`:''}</div>`)}
+/* move one copy to another version, and keep decks pointing at a copy that exists */
+function refin(k,p){const b=S.boxes[who],R=structuredClone(b?.rows||[]),i=R.findIndex(x=>key(x)===k);if(i<0||R[i].p===p)return;const o=R[i],n={...o,p,q:1,v:null},nk=key(n),h=R.find(x=>key(x)===nk);h?h.q++:R.push(n);if(--o.q<1)R.splice(i,1);
+ put('boxes',who,{...b,rows:R});let left=R.find(x=>key(x)===k)?.q||0;
+ for(const [id,d] of mine()){const u=used(who);if((u[k]||0)<=left)break;const C=structuredClone(d.cards||[]),a=C.find(x=>key(x)===k);if(!a)continue;const t=C.find(x=>key(x)===nk);t?t.q++:C.push({c:a.c,sn:a.sn,n:a.n,nm:a.nm,p,q:1});if(--a.q<1)C.splice(C.indexOf(a),1);put('decks',id,{...d,cards:C})}
+ draw();show(nk);window.Scan.price(who,R.find(x=>key(x)===nk)||n).then(()=>{if(D.open&&D.querySelector('[data-fin]'))show(nk)})}
 /* Sorted CSV */
 function csv(t){const o=[];let r=[],f='',q=0;t=t.replace(/^\ufeff/,'');for(let i=0;i<t.length;i++){const h=t[i];if(q){if(h==='"'){if(t[i+1]==='"'){f+='"';i++}else q=0}else f+=h}else if(h==='"')q=1;else if(h===','){r.push(f);f=''}else if(h==='\n'){r.push(f);o.push(r);r=[];f=''}else if(h!=='\r')f+=h}if(f||r.length){r.push(f);o.push(r)}return o}
 function parse(t){const R=csv(t),h=R.findIndex(r=>r.includes('Card Name')&&r.includes('Quantity'));if(h<0)return null;const H=R[h],g=(r,n)=>r[H.indexOf(n)]??'',pi=H.findIndex(x=>/^Current Price/.test(x));
@@ -192,7 +199,7 @@ const ACT={copies:()=>open(`<h2 id="dt">Move to another device</h2><p style="mar
 document.addEventListener('click',e=>{if(e.target===D)return D.close();const b=e.target.closest('button');if(!b)return;const s=b.dataset;if(s.do&&!ready&&s.do!=='shut')return toast('Still opening your card box.');
  if(s.do)ACT[s.do]?.();else if(s.who){who=s.who;deck=null;limit=60;draw()}else if(s.view){view=s.view;draw()}else if(s.deck){deck=s.deck;$('aq').value='';decks()}else if(s.card)show(s.card);else if(s.q)step(s.k,+s.q)});
 D.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pn')D.querySelector('.go').click()});
-D.addEventListener('change',e=>{if(e.target.id==='file')readFiles([...e.target.files]);if(e.target.id==='cfile'&&e.target.files[0])loadCopy(e.target.files[0])});
+D.addEventListener('change',e=>{if(e.target.dataset.fin)refin(e.target.dataset.fin,e.target.value);if(e.target.id==='file')readFiles([...e.target.files]);if(e.target.id==='cfile'&&e.target.files[0])loadCopy(e.target.files[0])});
 for(const i of ['q','ft','so'])$(i).addEventListener('input',()=>{limit=60;cards()});$('aq').addEventListener('input',adds);
 $('dname').addEventListener('change',()=>{const o=S.decks[deck];if(o)put('decks',deck,{...o,name:$('dname').value.trim()||'Untitled deck'})});
 $('dnote').addEventListener('change',()=>{const o=S.decks[deck];if(o)put('decks',deck,{...o,notes:$('dnote').value})});
@@ -200,7 +207,7 @@ $('dnote').addEventListener('change',()=>{const o=S.decks[deck];if(o)put('decks'
 document.addEventListener('error',e=>{if(e.target.matches?.('.im,.big'))e.target.remove()},true);
 $('ft').insertAdjacentHTML('beforeend',Object.entries(TY).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')+'<option value="E">Energy</option>');
 /* what the scanner needs */
-window.App={toast,esc:E,key,num,pic,info,draw,get who(){return who},get name(){return S.people[who]?.name},rows:()=>rows(who),box:p=>S.boxes[p],put,
+window.App={fin,fins,toast,esc:E,key,num,pic,info,draw,get who(){return who},get name(){return S.people[who]?.name},rows:()=>rows(who),box:p=>S.boxes[p],put,
  today:()=>new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}),
  all:async()=>{if(!sets)sets=await (await fetch('data/sets.json')).json();await loadSets(new Set(sets.map(s=>s.code)));return {sets,cards:Object.fromEntries(sets.map(s=>[s.id,Object.values(lib[s.id]||{})]))}},
  setOf:r=>{const c=info(r);return (sets||[]).find(s=>s.code===r.c&&lib[s.id]&&Object.values(lib[s.id]).includes(c))}};
@@ -218,7 +225,7 @@ const boot=h=>{who=h?.who||null;view=h?.view||'cards';deck=h?.deck||null};window
 .cam p{position:absolute;left:16px;right:16px;top:45%;text-align:center}.cam .x{top:calc(12px + env(safe-area-inset-top,0px));color:#fff;background:#171213d9;z-index:2}
 .pan{padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));height:min(370px,48dvh);overflow:auto}.pan .b{background:none;color:#fff;border-color:#ffffff80}.pan .b.go{background:var(--pink);border-color:var(--pink)}
 .pan input[type=search]{background:#2a2224;border-color:#ffffff50;color:#fff}.hits{display:flex;gap:10px;overflow-x:auto;padding:12px 0 4px}.hits button{flex:none;width:104px;padding:0;border:0;background:none;color:#fff;font-size:13px;line-height:1.25;text-align:left;cursor:pointer}.hits img,.hits i{display:block;width:104px;aspect-ratio:5/7;border-radius:8px;background:#443839;object-fit:cover;margin-bottom:4px}
-.got{display:flex;gap:12px;align-items:center;margin-bottom:12px}.got img{width:62px;border-radius:6px}.msg{margin-bottom:10px;min-height:48px}
+.fin{padding:8px 14px!important}.fin[aria-pressed=true]{background:#fff!important;color:#171213!important}.got{display:flex;gap:12px;align-items:center;margin-bottom:12px}.got img{width:62px;border-radius:6px}.msg{margin-bottom:10px;min-height:48px}
 </style>
 <dialog id="scan" aria-label="Scan cards"><div class="cam"><button class="x" data-s="close" aria-label="Close scanner">×</button><video id="vid" playsinline muted autoplay></video><div class="guide" id="guide"></div><p id="cmsg" hidden></p></div>
 <div class="pan"><div class="msg" id="smsg" role="status"></div>
