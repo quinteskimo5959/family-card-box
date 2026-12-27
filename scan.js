@@ -17,12 +17,12 @@
   })().catch(e => { reader = null; throw e; }));
 
   /* a second reader for Japanese or Chinese letters, fetched the first time it is needed */
-  const ready2 = g => reader2[g] || (reader2[g] = (async () => {
+  const ready2 = (g, script2 = g === 'ja' ? 'jpn' : 'chi_sim') => reader2[script2] || (reader2[script2] = (async () => {
     if (!window.Tesseract) await script(OCR);
-    const w = await Tesseract.createWorker(g === 'ja' ? 'jpn' : 'chi_tra');
+    const w = await Tesseract.createWorker(script2);
     await w.setParameters({ tessedit_pageseg_mode: '11' });
     return w;
-  })().catch(e => { delete reader2[g]; throw e; }));
+  })().catch(e => { delete reader2[script2]; throw e; }));
 
   /* picture work: grey, stretched contrast, and close-ups of the name and corner */
   /* mode: grey, or dark / light to keep only letters darker / lighter than what is around them */
@@ -50,7 +50,22 @@
     g.putImageData(d, 0, 0); return c;
   }
   const sure = ([a, b]) => !!a && (a.exact ? a.sc > 5 && (!b || a.sc - b.sc >= 2.5) : a.sc > 8 && (!b || a.sc - b.sc >= 3.5));
+  /* Chinese cards come in two scripts. Mainland cards often have no readable number, so the name and attacks decide,
+     and cards from the set that was added last come first */
+  let lastSet = '';
+  async function chinese(src, W, H, framed) {
+    const [w, sim, I] = await Promise.all([ready(), ready2('zh'), index('zh')]), t = async (r, b, px, m) => (await r.recognize(cut(src, W, H, b, px, m))).data.text, all = [0, 0, 1, 1], N = [.08, .02, .8, .13], K = [.03, .9, .5, .985];
+    const rank = o => CardMatch.asia(I, o, 400).map(h => ({ ...h, sc: h.sc + (h.s.id === lastSet ? .8 : 0) })).sort((a, b) => b.sc - a.sc).slice(0, 24);
+    const big = framed ? [1100, 900] : [1800, 1800]; let name = '', text = '', corner = '', got;
+    corner = framed ? [await t(w, K, 1300), await t(w, K, 800, 'dark'), await t(w, K, 800, 'light')].join('\n') : await t(w, all, 1800) + '\n' + await t(w, all, 1800, 'dark');
+    if (framed) { name = await t(sim, N, 700, 'dark') + '\n' + await t(sim, N, 1000); got = rank({ name, corner }); if (sure(got)) return got; }
+    text = await t(sim, all, big[0], 'dark') + '\n' + await t(sim, all, big[1]); got = rank({ name, corner, text }); if (sure(got)) return got;
+    if (got[0]?.sc > 5.5 && got[0].s.l === 'cn') return got;
+    const tra = await ready2('zh', 'chi_tra'); if (framed) name += '\n' + await t(tra, N, 700, 'dark') + '\n' + await t(tra, N, 1000);
+    text += '\n' + await t(tra, all, big[1]); return rank({ name, corner, text });
+  }
   async function foreign(src, W, H, framed, g) {
+    if (g === 'zh') return chinese(src, W, H, framed);
     const [w, w2, I] = await Promise.all([ready(), ready2(g), index(g)]), t = async (r, b, px, m) => (await r.recognize(cut(src, W, H, b, px, m))).data.text, all = [0, 0, 1, 1];
     if (!framed) return CardMatch.asia(I, { text: await t(w2, all, 1800) + '\n' + await t(w2, all, 1800, 'dark'), corner: await t(w, all, 1800) + '\n' + await t(w, all, 1800, 'dark') });
     const N = [.08, .02, .8, .13], K = [.03, .9, .5, .985], K2 = [.5, .9, .98, .985];
@@ -74,13 +89,13 @@
     say('Reading the card…');
     const got = await identify(src, W, H, framed), [a] = got;
     if (sure(got)) { add(a.c, a.s); return true; }
-    choose(got, got.energy ? 'That looks like basic Energy. Which type?' : got.length ? 'Which one is it?' : 'Could not read that one. Move closer, avoid glare, or type the name.'); return false;
+    choose(got, got.energy ? 'That looks like basic Energy. Which type?' : got.length ? (got[0].s.l === 'cn' && got.length > 6 ? 'Tap your card. Not here? Type its name in English with the set and number, like "leafeon cbb2c 0701".' : 'Which one is it?') : 'Could not read that one. Move closer, avoid glare, or type the name.'); return false;
   }
 
   /* results */
   function choose(L, text) {
     hits = L; say(text); last = null;
-    $('sout').innerHTML = L.length ? `<div class="hits">${L.map((h, i) => `<button data-hit="${i}">${img(h.c)}${A.esc(h.c.name)}<br>${A.esc(h.s.l ? setCode(h.s) : h.s.name)} ${A.esc(A.num(h.c.n))}</button>`).join('')}</div>` : '';
+    $('sout').innerHTML = L.length ? `<div class="hits">${L.map((h, i) => `<button data-hit="${i}">${img(h.c)}${A.esc(h.c.name)}<br>${A.esc(h.s.l ? setCode(h.s) : h.s.name)} ${A.esc(h.s.l === 'cn' ? h.c.n : A.num(h.c.n))}</button>`).join('')}</div>` : '';
   }
   /* d: the date to leave on the card, used when an add is undone */
   function change(who, r, n, d, pl = '') {
@@ -92,7 +107,7 @@
     const r = { c: setCode(s), sn: s.name, n: c.n, nm: c.name, p, v: null };
     const have = (A.box(who)?.rows || []).find(x => A.key(x) === A.key(r)); if (have) r.v = have.v ?? null;
     const had = !!to && A.spare(who, r) > 0;
-    change(who, r, 1, null, pl); if (to) { A.deckAdd(to, r, 1); A.draw(); } added++; last = { who, r, c, s, d: have?.d, to, had, box: true, pl }; shown(); if (r.v === null) price(last);
+    change(who, r, 1, null, pl); if (to) { A.deckAdd(to, r, 1); A.draw(); } added++; last = { who, r, c, s, d: have?.d, to, had, box: true, pl }; lastSet = s.id; shown(); if (c.tw) A.full(c).then(() => A.draw()); if (r.v === null) price(last);
   }
   /* take back the last add, from the deck too */
   function back(o) { if (o.to) A.deckAdd(o.to, o.r, -1); if (o.box) change(o.who, o.r, -1, o.d, o.pl); else A.draw(); }
@@ -174,7 +189,7 @@
 
   function tongue() { $('slang').value = lang; }
   async function speak(g) {
-    lang = g; tongue(); try { localStorage.setItem(KEY, g); } catch (e) {} $('sout').innerHTML = ''; last = null; const L = { en: 'English', ja: 'Japanese', zh: 'Chinese' }[g]; say(`Getting ready for ${L} cards…`);
+    lang = g; tongue(); try { localStorage.setItem(KEY, g); } catch (e) {} $('sout').innerHTML = ''; last = null; const L = { en: 'English', ja: 'Japanese', zh: 'Chinese' }[g]; say(`Getting ready for ${L} cards…${g === 'zh' ? ' The first time takes a minute.' : ''}`);
     try { await index(g); await (g === 'en' ? ready() : ready2(g)); if (lang === g) { say(`Ready for ${L} cards.`); if ($('sq').value) type(); } } catch (e) { if (lang === g) say('Could not load those cards. Check your internet connection and try again.'); }
   }
   try { const g = localStorage.getItem(KEY); if (g === 'ja' || g === 'zh') lang = g; } catch (e) {}

@@ -283,7 +283,6 @@
 {"id":"tw-SPD","code":"SPD TW","name":"Chinese SPD VSTAR&VMAX 高級牌組 代歐奇希斯","date":"2022/08/26","n":20,"t":"SPD","o":20,"l":"tw"},
 {"id":"ja-SPZ","code":"SPZ JP","name":"Japanese SPZ SPZ","date":"2022/08/26","n":21,"t":"SPZ","o":20,"l":"ja"},
 {"id":"tw-SPZ","code":"SPZ TW","name":"Chinese SPZ VSTAR&VMAX 高級牌組 捷拉奧拉","date":"2022/08/26","n":20,"t":"SPZ","o":20,"l":"tw"},
-{"id":"cn-CSMPiC","code":"CSMPIC CN","name":"Chinese CSMPiC 对战派对组合 奖励包","date":"2023/04/15","n":48,"t":"CSMPiC","o":24,"l":"cn"},
 {"id":"ja-SM10","code":"SM10 JP","name":"Japanese SM10 ダブルブレイズ","date":"2019/03/01","n":116,"t":"SM10","o":95,"l":"ja"},
 {"id":"ja-SM10a","code":"SM10A JP","name":"Japanese SM10a ジージーエンド","date":"2019/04/05","n":69,"t":"SM10a","o":54,"l":"ja"},
 {"id":"ja-SM10b","code":"SM10B JP","name":"Japanese SM10b スカイレジェンド","date":"2019/04/26","n":69,"t":"SM10b","o":54,"l":"ja"},

@@ -48,13 +48,13 @@
   /* Japanese and Chinese cards: the printed number, the set code beside it, the name and the attack names */
   function asia(ix, { text = '', name = '', corner = '' }, limit = 12) {
     const J = pairsOf(name + '\n' + text), top = pairsOf(name), flat = norm(corner + '\n' + text), run = flat.replace(/[il|!]/g, '1').replace(/[oq]/g, '0').replace(/[ \t]/g, ''), out = [];
-    const pairs = [...run.matchAll(/(\d{1,3})[\/7](\d{2,3})(?!\d)/g)].map(m => [num(m[1]), num(m[2])]), code = flat.toUpperCase().replace(/[^A-Z0-9\n]/g, ' ');
+    const pairs = [...run.matchAll(/(\d{1,3})[\/7](\d{2,3})(?!\d)/g)].map(m => [num(m[1]), num(m[2])]), code = flat.toUpperCase().replace(/\./g, '').replace(/[^A-Z0-9\n]/g, ' ');
     for (const a of ix.all) {
       if (!a.cj) { a.cj = [pairsOf(a.c.on), pairsOf((a.c.oa || '') + ' ' + [...(a.c.ab || []), ...(a.c.at || [])].filter(x => CJK.test(x.n)).map(x => x.n + ' ' + (x.x || '')).join(' ') + ' ' + (a.c.ru || []).filter(x => CJK.test(x)).join(' '))]; a.sc = a.s.t.replace(/[^A-Za-z0-9]/g, '').toUpperCase(); }
-      const part = (S, H) => { let n = 0; for (const x of S) if (H.has(x)) n++; return S.size ? n / S.size : 0; }, [N, T] = a.cj, n = num(a.c.n);
+      const off = a.c.o || a.s.o, part = (S, H) => { let n = 0; for (const x of S) if (H.has(x)) n++; return S.size ? n / S.size : 0; }, [N, T] = a.cj, n = num(a.c.n);
       const nm = Math.max(part(N, J), part(N, top)), at = part(T, J); let sc = nm * 4 * Math.min(1, .5 + N.size / 6) + at * 4 * Math.min(1, .3 + T.size / 10), exact = false;
-      if (a.s.o && pairs.some(([p, o]) => p === n && o === num(a.s.o))) { sc += 4; exact = true; }
-      else if (a.s.o > 9 && nm > .4 && new RegExp('(^|\\D|0)' + n + '[^\\d\\n]?[71]?[^\\d\\n]?0*' + a.s.o + '(?!\\d)').test(run)) { sc += 3; exact = true; }
+      if (off && pairs.some(([p, o]) => p === n && o === num(off))) { sc += 4; exact = true; }
+      else if (off > 9 && nm > .4 && new RegExp('(^|\\D|0)' + n + '[^\\d\\n]?[71]?[^\\d\\n]?0*' + off + '(?!\\d)').test(run)) { sc += 3; exact = true; }
       if (sc > 1.4 && a.sc.length > 2 && new RegExp('(^|[^A-Z0-9])' + a.sc + '([^A-Z0-9]|[A-Z]?( |$))').test(code)) sc += 2.5;
       if (sc > 1.6) out.push({ c: a.c, s: a.s, sc, exact, hit: nm });
     }
