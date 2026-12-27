@@ -1,4 +1,4 @@
-/* Keeps the cards on this device, in the browser's storage. The first time it opens, it starts from family.json. */
+/* Keeps the cards on this device, in the browser's storage. The first time it opens, it starts empty. */
 {
   const KEY = 'family-card-box', subs = [];
   let data = null;
@@ -9,10 +9,7 @@
       const old = localStorage.getItem(KEY);
       if (old) data = JSON.parse(old);
       else {
-        try { data = await (await fetch('family.json', { cache: 'no-store' })).json(); }
-        catch (e) { data = {}; }
-        const { people = {}, boxes = {}, decks = {} } = data;
-        data = { people, boxes, decks };
+        data = { people: {}, boxes: {}, decks: {} };
         keep();
       }
     } catch (e) { return null; }

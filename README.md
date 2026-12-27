@@ -5,7 +5,7 @@ A family trading card tracker and deck builder. It runs as a plain web page, so 
 - `index.html`: the app
 - `store.js`: saves cards on each device
 - `scan.js` and `match.js`: read a card with the camera and find it
-- `family.json`: the cards a new device starts with
+- The Help page is the `manual` template in `index.html`. Update it whenever the app changes
 - `data/`: card details by set. Files starting with `ja-` (Japanese) and `tw-` or `cn-` (Chinese) carry the English wording of the matching English card where there is one
 
 Card details come from [pokemon-tcg-data](https://github.com/PokemonTCG/pokemon-tcg-data) and [TCGdex](https://github.com/tcgdex/cards-database). Prices come from the TCGdex API. Card reading uses [Tesseract.js](https://github.com/naptha/tesseract.js) and happens on the device. Card pictures load from images.pokemontcg.io, images.scrydex.com and assets.tcgdex.net and are not stored here.
