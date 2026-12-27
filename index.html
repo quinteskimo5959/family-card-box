@@ -73,7 +73,7 @@ dialog h2{padding-right:52px}.x{position:absolute;right:12px;top:12px;width:44px
 <section id="decks" hidden>
  <div id="deckList"></div>
  <div id="deck" hidden>
-  <div class="row"><button class="b" data-do="closeDeck">All decks</button><button class="b" data-do="hand">Practice hand</button><button class="b" data-do="copy">Copy list</button><button class="b" data-do="delDeck">Delete</button></div>
+  <div class="row"><button class="b" data-do="closeDeck">All decks</button><button class="b go" data-do="scanDeck">Scan into this deck</button><button class="b" data-do="hand">Practice hand</button><button class="b" data-do="copy">Copy list</button><button class="b" data-do="delDeck">Delete</button></div>
   <label class="fld"><span>Deck name</span><input id="dname" maxlength="60"></label>
   <div id="dstat"></div>
   <label class="fld"><span>How to play it</span><textarea id="dnote" rows="5" maxlength="2000"></textarea></label>
@@ -83,7 +83,7 @@ dialog h2{padding-right:52px}.x{position:absolute;right:12px;top:12px;width:44px
 </section>
 </div></main>
 <dialog id="dlg" aria-labelledby="dt"></dialog><div id="toast" role="status" hidden></div>
-<script src="store.js?v=5"></script>
+<script src="store.js?v=6"></script>
 <script>{
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const TY={G:['Grass','#2f7d32'],R:['Fire','#c8441b'],W:['Water','#1c6fb5'],L:['Lightning','#96700a'],P:['Psychic','#87419b'],F:['Fighting','#9a4a26'],D:['Darkness','#38404f'],M:['Metal','#5d6e78'],N:['Dragon','#7a6a1f'],Y:['Fairy','#b8467f'],C:['Colorless','#77706c'],T:['Trainer','#0d7377']};
@@ -94,8 +94,8 @@ let tt;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTim
 const day=d=>new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
 /* card library: loads only the sets this family owns */
 const plain=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
-async function loadSets(codes){try{if(!sets)sets=await (await fetch('data/sets.json?v=5')).json();
- const need=sets.filter(s=>codes.has(s.code)&&!lib[s.id]);const get=async s=>{const d=await (await fetch('data/'+s.id+'.json?v=5')).json(),m={};for(const c of d){c.set=s.name;m[num(c.n)]=c}lib[s.id]=m};let i=0;await Promise.all(Array.from({length:12},async()=>{while(i<need.length)await get(need[i++])}));return need.length}catch(e){toast('Card details could not load. Your list still works.');return 0}}
+async function loadSets(codes){try{if(!sets)sets=await (await fetch('data/sets.json?v=6')).json();
+ const need=sets.filter(s=>codes.has(s.code)&&!lib[s.id]);const get=async s=>{const d=await (await fetch('data/'+s.id+'.json?v=6')).json(),m={};for(const c of d){c.set=s.name;m[num(c.n)]=c}lib[s.id]=m};let i=0;await Promise.all(Array.from({length:12},async()=>{while(i<need.length)await get(need[i++])}));return need.length}catch(e){toast('Card details could not load. Your list still works.');return 0}}
 function info(r){const n=num(String(r.n).split('/')[0]);let hit=null;if(sets)for(const s of sets)if(s.code===r.c&&lib[s.id]){const c=lib[s.id][n];if(c){if(plain(c.name).slice(0,5)===plain(r.nm).slice(0,5))return c;hit=hit||c}}
  if(hit&&(/^Basic \{/.test(r.nm)||sets.filter(s=>s.code===r.c).length===1))return hit;return {name:r.nm,s:/Energy/.test(r.nm)?'E':'?',t:/^Basic.*Energy/.test(r.nm)?['Basic']:[],set:r.sn,n:r.n,un:1}}
 const tcode=c=>c.s==='T'?'T':(c.ty||'C')[0],col=c=>(TY[tcode(c)]||TY.C)[1];
@@ -158,12 +158,22 @@ function show(k){const r=rows(who).find(x=>key(x)===k)||(S.decks[deck]?.cards||[
  ${(c.ab||[]).map(a=>`<div class="at"><div class="h"><span>Ability: ${E(a.n)}</span></div><p>${E(a.x)}</p></div>`).join('')}${(c.at||[]).map(a=>`<div class="at"><div class="h"><span>${a.c?pips(a.c):'<span class="dim">Free </span>'} ${E(a.n)}</span><span>${E(a.d||'')}</span></div>${a.x?`<p>${E(a.x)}</p>`:''}</div>`).join('')}
  ${(c.ru||[]).length?`<div class="at">${c.ru.map(x=>`<p>${E(x)}</p>`).join('')}</div>`:''}${c.un?'<div class="at"><p>No card text found for this one, so only the details from Sorted are shown.</p></div>':''}
  ${c.s==='P'&&!c.un?`<div class="at row"><span>Weakness ${c.w?pip(c.w[0])+E(c.w.slice(1)):'none'}</span><span>Resistance ${c.r?pip(c.r[0])+E(c.r.slice(1)):'none'}</span><span>Retreat ${c.rc?pips('C'.repeat(c.rc)):'free'}</span></div>`:''}
- <div class="at"><p>${E(c.set||r.sn||r.c)}, number ${E(r.n)}${c.ra?', '+E(c.ra):''}${c.ar?'. Art by '+E(c.ar):''}</p>${same.map(x=>`<p style="margin-top:8px"><b>${x.q} ${E(fin(c,x.p))}</b>, ${money(x.v)}${x.v==null?'':' each'}${x.d?`<br><span class="dim">Added ${E(day(x.d))}</span>`:''}</p>${fins(c,x.p).length>1?`<label class="fld" style="margin:4px 0 10px"><span>${x.q>1?'Change one to':'Change version'}</span><select data-fin="${E(key(x))}">${fins(c,x.p).map(p=>`<option value="${E(p)}"${p===x.p?' selected':''}>${E(fin(c,p))}</option>`).join('')}</select></label>`:''}`).join('')}${inD.length?`<p>In ${inD.map(([,d])=>E(d.name)).join(', ')}</p>`:''}</div>`)}
+ <div class="at"><p>${E(c.set||r.sn||r.c)}, number ${E(r.n)}${c.ra?', '+E(c.ra):''}${c.ar?'. Art by '+E(c.ar):''}</p>${same.map(x=>`<p style="margin-top:8px"><b>${x.q} ${E(fin(c,x.p))}</b>, ${money(x.v)}${x.v==null?'':' each'}${x.d?`<br><span class="dim">Added ${E(day(x.d))}</span>`:''}</p>${fins(c,x.p).length>1?`<label class="fld" style="margin:4px 0 10px"><span>${x.q>1?'Change one to':'Change version'}</span><select data-fin="${E(key(x))}">${fins(c,x.p).map(p=>`<option value="${E(p)}"${p===x.p?' selected':''}>${E(fin(c,p))}</option>`).join('')}</select></label>`:''}<div class="row" style="margin:10px 0 16px"><button class="b" data-less="${E(key(x))}">${x.q>1?'Remove one':'Remove this card'}</button><button class="b" data-plus="${E(key(x))}">Add one</button></div>`).join('')}${inD.length?`<p>In ${inD.map(([,d])=>E(d.name)).join(', ')}</p>`:''}</div>`)}
 /* move one copy to another version, and keep decks pointing at a copy that exists */
 function refin(k,p){const b=S.boxes[who],R=structuredClone(b?.rows||[]),i=R.findIndex(x=>key(x)===k);if(i<0||R[i].p===p)return;const o=R[i],n={...o,p,q:1,v:null},nk=key(n),h=R.find(x=>key(x)===nk);h?(h.q++,h.d=Math.max(h.d||0,o.d||0)||undefined):R.push(n);if(--o.q<1)R.splice(i,1);
  put('boxes',who,{...b,rows:R});let left=R.find(x=>key(x)===k)?.q||0;
  for(const [id,d] of mine()){const u=used(who);if((u[k]||0)<=left)break;const C=structuredClone(d.cards||[]),a=C.find(x=>key(x)===k);if(!a)continue;const t=C.find(x=>key(x)===nk);t?t.q++:C.push({c:a.c,sn:a.sn,n:a.n,nm:a.nm,p,q:1});if(--a.q<1)C.splice(C.indexOf(a),1);put('decks',id,{...d,cards:C})}
  draw();show(nk);window.Scan.price(who,R.find(x=>key(x)===nk)||n).then(()=>{if(D.open&&D.querySelector('[data-fin]'))show(nk)})}
+/* remove one copy from the box, and from a deck when no spare copy is left */
+const spare=k=>(rows(who).find(x=>key(x)===k)?.q||0)-(used(who)[k]||0);
+function askLess(k){const x=rows(who).find(y=>key(y)===k);if(!x)return;const c=info(x),dk=spare(k)<1?mine().filter(([,d])=>(d.cards||[]).some(y=>key(y)===k)).at(-1):null;if(x.q>1&&!dk)return less(k);
+ open(`<h2 id="dt">Remove ${E(c.name)}?</h2><p style="margin:12px 0">${x.q>1?`One of ${x.q} copies`:'This card'} (${E(fin(c,x.p))}) will leave ${E(S.people[who].name)}'s box${dk?` and the deck "${E(dk[1].name)}"`:''}.</p><div class="row"><button class="b go" data-less2="${E(k)}">Remove</button><button class="b" data-card="${E(k)}">Keep</button></div>`)}
+function less(k){const b=S.boxes[who],R=structuredClone(b?.rows||[]),i=R.findIndex(x=>key(x)===k);if(i<0)return;const n=info(R[i]).name,left=R[i].q-1,like=x=>x.c===R0.c&&num(x.n)===num(R0.n),R0={...R[i]};if(left<1)R.splice(i,1);else R[i].q=left;put('boxes',who,{...b,rows:R});
+ for(const [id,d] of mine().reverse()){if((used(who)[k]||0)<=left)break;deckAdd(id,R0,-1)}
+ draw();const o=rows(who).find(like);o?show(key(o)):D.close();toast(`Removed one ${n}.`)}
+function plus(k){const b=S.boxes[who],R=structuredClone(b?.rows||[]),x=R.find(y=>key(y)===k);if(!x)return;x.q++;x.d=Date.now();put('boxes',who,{...b,rows:R});draw();show(k)}
+function deckAdd(id,r,n){const d=structuredClone(S.decks[id]);if(!d)return;d.cards=d.cards||[];let x=d.cards.find(y=>key(y)===key(r));if(!x){if(n<0)return;x={c:r.c,sn:r.sn,n:r.n,nm:r.nm,p:r.p,q:0};d.cards.push(x)}x.q+=n;d.cards=d.cards.filter(y=>y.q>0);put('decks',id,d)}
+function makeDeck(p){const i=nid();put('decks',i,{person:p,name:S.people[p].name+"'s new deck",cards:[],notes:''});return i}
 /* Sorted CSV */
 function csv(t){const o=[];let r=[],f='',q=0;t=t.replace(/^\ufeff/,'');for(let i=0;i<t.length;i++){const h=t[i];if(q){if(h==='"'){if(t[i+1]==='"'){f+='"';i++}else q=0}else f+=h}else if(h==='"')q=1;else if(h===','){r.push(f);f=''}else if(h==='\n'){r.push(f);o.push(r);r=[];f=''}else if(h!=='\r')f+=h}if(f||r.length){r.push(f);o.push(r)}return o}
 function parse(t){const R=csv(t),h=R.findIndex(r=>r.includes('Card Name')&&r.includes('Quantity'));if(h<0)return null;const H=R[h],g=(r,n)=>r[H.indexOf(n)]??'',pi=H.findIndex(x=>/^Current Price/.test(x));
@@ -203,7 +213,7 @@ async function doCopy(){if(!cp)return;const {d,P}=cp,plan=P.map(([i,p],n)=>({i,p
   done.add(id);names.push(S.people[id].name);x.id=id}
  for(const [id,b] of Object.entries(box))put('boxes',id,b);
  who=plan[0].id;keep();deck=null;cp=null;D.close();await libs();draw();toast('Loaded '+[...new Set(names)].join(', ')+'.')}
-const ACT={copies:()=>open(`<h2 id="dt">Move to another device</h2><p style="margin-top:10px">Each device keeps its own cards. To move them, save a copy here, send it with AirDrop, and load it on the other device.</p><div class="row" style="margin:16px 0">${who?`<button class="b go" data-do="saveOne">Save ${E(S.people[who].name)}</button>`:''}<button class="b" data-do="saveAll">Save everyone</button></div><label class="fld"><span>Load a copy</span><input type="file" id="cfile" accept=".json,application/json"></label><p class="dim">You can choose whose box it goes in, and whether to add to the cards there or replace them.</p>`),saveOne:()=>saveCopy(false),saveAll:()=>saveCopy(true),doCopy,shut:()=>D.close(),scan:()=>who?window.Scan.open():toast('Add a person first.'),prices:()=>who&&window.Scan.prices(),more:()=>{limit+=60;cards()},closeDeck:()=>{deck=null;decks()},hand,
+const ACT={copies:()=>open(`<h2 id="dt">Move to another device</h2><p style="margin-top:10px">Each device keeps its own cards. To move them, save a copy here, send it with AirDrop, and load it on the other device.</p><div class="row" style="margin:16px 0">${who?`<button class="b go" data-do="saveOne">Save ${E(S.people[who].name)}</button>`:''}<button class="b" data-do="saveAll">Save everyone</button></div><label class="fld"><span>Load a copy</span><input type="file" id="cfile" accept=".json,application/json"></label><p class="dim">You can choose whose box it goes in, and whether to add to the cards there or replace them.</p>`),saveOne:()=>saveCopy(false),saveAll:()=>saveCopy(true),doCopy,shut:()=>D.close(),scan:()=>who?window.Scan.open():toast('Add a person first.'),scanDeck:()=>deck&&window.Scan.open(deck),prices:()=>who&&window.Scan.prices(),more:()=>{limit+=60;cards()},closeDeck:()=>{deck=null;decks()},hand,
  import:()=>who?importUI():toast('Add a person first.'),doImport,
  addPerson:()=>open('<h2 id="dt">Add a person</h2><label class="fld"><span>Name</span><input id="pn" maxlength="30"></label><button class="b go" data-do="savePerson">Add</button>'),
  savePerson:()=>{const n=$('pn').value.trim();if(!n)return;const i=nid();put('people',i,{name:n,order:Date.now()});who=i;keep();deck=null;D.close();draw()},
@@ -211,12 +221,12 @@ const ACT={copies:()=>open(`<h2 id="dt">Move to another device</h2><p style="mar
  renPerson:()=>{const n=$('pn').value.trim();if(n)put('people',who,{...S.people[who],name:n});D.close();draw()},
  askPerson:()=>open(`<h2 id="dt">Remove ${E(S.people[who].name)}?</h2><p style="margin:12px 0">This erases their ${count(rows(who))} cards and ${mine().length} decks from this page. Sorted is not affected.</p><div class="row"><button class="b go" data-do="delPerson">Remove</button><button class="b" data-do="shut">Keep</button></div>`),
  delPerson:()=>{for(const [i] of mine())put('decks',i,null);if(S.boxes[who])put('boxes',who,null);put('people',who,null);who=null;D.close();draw()},
- newDeck:()=>{if(!who)return toast('Add a person first.');const i=nid();put('decks',i,{person:who,name:S.people[who].name+"'s new deck",cards:[],notes:''});deck=i;decks()},
+ newDeck:()=>{if(!who)return toast('Add a person first.');deck=makeDeck(who);decks()},
  delDeck:()=>open(`<h2 id="dt">Delete ${E(S.decks[deck].name)}?</h2><p style="margin:12px 0">The cards stay in the box and become free again.</p><div class="row"><button class="b go" data-do="yesDeck">Delete deck</button><button class="b" data-do="shut">Keep</button></div>`),
  yesDeck:()=>{put('decks',deck,null);deck=null;D.close();decks()},
  copy:async()=>{const t=listText(S.decks[deck]);try{await navigator.clipboard.writeText(t);toast('Deck list copied.')}catch(e){open(`<h2 id="dt">Deck list</h2><textarea id="lt" rows="16" readonly>${E(t)}</textarea>`)}}};
 document.addEventListener('click',e=>{if(e.target===D)return D.close();const b=e.target.closest('button');if(!b)return;const s=b.dataset;if(s.do&&!ready&&s.do!=='shut')return toast('Still opening your card box.');
- if(s.do)ACT[s.do]?.();else if(s.who){who=s.who;keep();deck=null;limit=60;draw()}else if(s.view){view=s.view;draw()}else if(s.deck){deck=s.deck;$('aq').value='';decks()}else if(s.card)show(s.card);else if(s.q)step(s.k,+s.q)});
+ if(s.do)ACT[s.do]?.();else if(s.who){who=s.who;keep();deck=null;limit=60;draw()}else if(s.view){view=s.view;draw()}else if(s.deck){deck=s.deck;$('aq').value='';decks()}else if(s.less)askLess(s.less);else if(s.less2)less(s.less2);else if(s.plus)plus(s.plus);else if(s.card)show(s.card);else if(s.q)step(s.k,+s.q)});
 D.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pn')D.querySelector('.go').click()});
 D.addEventListener('change',e=>{if(e.target.dataset.fin)refin(e.target.dataset.fin,e.target.value);if(e.target.dataset.to)howUI();if(e.target.id==='file')readFiles([...e.target.files]);if(e.target.id==='cfile'&&e.target.files[0])loadCopy(e.target.files[0])});
 for(const i of ['q','ft','so'])$(i).addEventListener('input',()=>{limit=60;cards()});$('aq').addEventListener('input',adds);
@@ -226,9 +236,9 @@ $('dnote').addEventListener('change',()=>{const o=S.decks[deck];if(o)put('decks'
 document.addEventListener('error',e=>{const t=e.target;if(!t.matches?.('img'))return;if(t.dataset.alt){t.src=t.dataset.alt;delete t.dataset.alt;if(t.matches('.big'))t.insertAdjacentHTML('afterend','<p class="dim">No picture of this printing, so this is the English card.</p>')}else if(t.matches('.im,.big'))t.remove()},true);
 $('ft').insertAdjacentHTML('beforeend',Object.entries(TY).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')+'<option value="E">Energy</option>');
 /* what the scanner needs */
-window.App={people:()=>Object.entries(S.people).sort((a,b)=>(a[1].order||0)-(b[1].order||0)).map(([i,p])=>[i,p.name]),pick:i=>{if(S.people[i]){who=i;keep();deck=null;limit=60;draw()}},fin,fins,toast,esc:E,key,num,pic,info,draw,get who(){return who},get name(){return S.people[who]?.name},rows:()=>rows(who),box:p=>S.boxes[p],put,
+window.App={decks:p=>Object.entries(S.decks).filter(([,d])=>d.person===p).map(([i,d])=>[i,d.name]),deck:i=>S.decks[i],deckAdd,makeDeck,size:i=>count(S.decks[i]?.cards||[]),spare:(p,r)=>(rows(p).find(x=>key(x)===key(r))?.q||0)-(used(p)[key(r)]||0),people:()=>Object.entries(S.people).sort((a,b)=>(a[1].order||0)-(b[1].order||0)).map(([i,p])=>[i,p.name]),pick:i=>{if(S.people[i]){who=i;keep();deck=null;limit=60;draw()}},fin,fins,toast,esc:E,key,num,pic,info,draw,get who(){return who},get name(){return S.people[who]?.name},rows:()=>rows(who),box:p=>S.boxes[p],put,
  today:()=>new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}),
- all:async(g='en')=>{if(!sets)sets=await (await fetch('data/sets.json?v=5')).json();const X=sets.filter(s=>g==='en'?!s.l:g==='ja'?s.l==='ja':s.l==='tw'||s.l==='cn');await loadSets(new Set(X.map(s=>s.code)));if(X.some(s=>!lib[s.id]))throw new Error('data');return {sets:X,cards:Object.fromEntries(X.map(s=>[s.id,Object.values(lib[s.id])]))}},alt,
+ all:async(g='en')=>{if(!sets)sets=await (await fetch('data/sets.json?v=6')).json();const X=sets.filter(s=>g==='en'?!s.l:g==='ja'?s.l==='ja':s.l==='tw'||s.l==='cn');await loadSets(new Set(X.map(s=>s.code)));if(X.some(s=>!lib[s.id]))throw new Error('data');return {sets:X,cards:Object.fromEntries(X.map(s=>[s.id,Object.values(lib[s.id])]))}},alt,
  setOf:r=>{const c=info(r);return (sets||[]).find(s=>s.code===r.c&&lib[s.id]&&Object.values(lib[s.id]).includes(c))}};
 window.claude?.hot?.snapshot?.(()=>({who,view,deck}));
 const boot=h=>{who=h?.who||null;try{who=who||localStorage.getItem('card-person')}catch(e){}view=h?.view||'cards';deck=h?.deck||null};window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
@@ -250,4 +260,4 @@ const boot=h=>{who=h?.who||null;try{who=who||localStorage.getItem('card-person')
 <div class="pan"><div class="swho"><select id="swho" aria-label="Whose box these cards go in"></select><div class="msg" id="smsg" role="status"></div></div>
 <div class="row"><button class="b go" data-s="snap" id="snap">Take picture</button><label class="b" style="cursor:pointer">Choose photos<input id="sfile" type="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;min-height:1px;height:1px;padding:0"></label><button class="b" data-s="energy">Add Energy</button><select id="slang" aria-label="Card language"><option value="en">English cards</option><option value="ja">Japanese cards</option><option value="zh">Chinese cards</option></select></div>
 <input id="sq" type="search" placeholder="Or type a name or number" aria-label="Find a card by name or number" style="margin:12px 0"><div id="sout"></div></div></dialog>
-<script src="match.js?v=5"></script><script src="scan.js?v=5"></script></body></html>
+<script src="match.js?v=6"></script><script src="scan.js?v=6"></script></body></html>
