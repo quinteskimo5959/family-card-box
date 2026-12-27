@@ -183,13 +183,13 @@
     c.getContext('2d').drawImage(v, (g.left - b.left + ox) / k, (g.top - b.top + oy) / k, c.width, c.height, 0, 0, c.width, c.height); return c;
   }
   const work = async f => { if (busy) return; busy = true; $('snap').disabled = true; try { await f(); } catch (e) { say('The card reader could not start. Check your internet connection and try again.'); } finally { busy = false; $('snap').disabled = !stream; } };
-  const snap = () => { if ($('vid').videoWidth) { const c = frame(); $('sout').innerHTML = ''; work(() => look(c, c.width, c.height, true)); } };
+  const snap = () => { $('sask').hidden = true; if ($('vid').videoWidth) { const c = frame(); $('sout').innerHTML = ''; work(() => look(c, c.width, c.height, true)); } };
   let queue = [];
   const next = () => work(async () => { while (queue.length) { const f = queue.shift(); let b; try { b = await createImageBitmap(f); } catch (e) { say('That picture could not be opened.'); continue; } if (!await look(b, b.width, b.height, false)) break; } });
 
   function tongue() { $('slang').value = lang; }
   async function speak(g) {
-    lang = g; tongue(); try { localStorage.setItem(KEY, g); } catch (e) {} $('sout').innerHTML = ''; last = null; const L = { en: 'English', ja: 'Japanese', zh: 'Chinese' }[g]; say(`Getting ready for ${L} cards…${g === 'zh' ? ' The first time takes a minute.' : ''}`);
+    if (g === 'zh' && !A.cnReady()) delete IX.zh; lang = g; tongue(); try { localStorage.setItem(KEY, g); } catch (e) {} $('sout').innerHTML = ''; last = null; const L = { en: 'English', ja: 'Japanese', zh: 'Chinese' }[g]; say(`Getting ready for ${L} cards…${g === 'zh' ? ' The first time takes a minute.' : ''}`);
     try { await index(g); await (g === 'en' ? ready() : ready2(g)); if (lang === g) { say(`Ready for ${L} cards.`); if ($('sq').value) type(); } } catch (e) { if (lang === g) say('Could not load those cards. Check your internet connection and try again.'); }
   }
   try { const g = localStorage.getItem(KEY); if (g === 'ja' || g === 'zh') lang = g; } catch (e) {}
@@ -205,10 +205,17 @@
     $('splace').innerHTML = `<option value="">No container</option>${L.map(x => `<option value="${A.esc(x.id)}">In: ${A.esc(x.name)}</option>`).join('')}<option value="+">New container</option>`;
     $('splace').value = spot[A.who];
   }
-  function stow(id) { spot[A.who] = id; shelf(); say(id ? `Cards go in ${A.pname(A.who, id)}.` : 'Cards have no container.'); }
+  /* asked each time the scanner opens, so cards land in the right container from the first one */
+  function ask(name) {
+    const L = A.places(A.who), box = $('sask'); box.hidden = false;
+    box.innerHTML = name ? '<p>What is this box or tin called?</p><div class="sfind"><input id="snew" type="text" maxlength="40" placeholder="Pink Pikachu tin" aria-label="Container name"><button class="b go" data-s="newplace">Save</button></div>'
+      : `<p>Which container are these cards going in?</p><div class="row">${L.map(x => `<button class="b" data-in="${A.esc(x.id)}">${A.esc(x.name)}</button>`).join('')}<button class="b" data-in="+">New container</button><button class="b" data-in="">No container</button></div>`;
+    if (name) $('snew').focus();
+  }
+  function stow(id) { $('sask').hidden = true; spot[A.who] = id; shelf(); say(id ? `Every card you scan now goes in ${A.pname(A.who, id)}.` : 'These cards will have no container.'); }
   async function open(to = null) {
     added = 0; queue = []; last = null; $('sout').innerHTML = ''; $('sq').value = ''; D.showModal(); dk = to; aim(); say(dk ? 'Cards go into this deck and the box. Fill the frame with one card.' : 'Fill the frame with one card and hold still.');
-    camera(); tongue(); try { await index(); await ready(); if (lang !== 'en') await ready2(lang); } catch (e) { if (D.open) say('The card reader could not load. You can still type a name.'); }
+    ask(); camera(); tongue(); try { await index(); await ready(); if (lang !== 'en') await ready2(lang); } catch (e) { if (D.open) { say('The card reader could not load. You can still type a name.'); } }
   }
   async function type() {
     const q = $('sq').value.trim().toLowerCase(); if (q.length < 2) return; const I = await index();
@@ -219,7 +226,8 @@
   D.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const s = b.dataset.s;
     if (b.dataset.hit) { const h = hits[b.dataset.hit]; add(h.c, h.s); $('sq').value = ''; if (queue.length) next(); }
-    else if (s === 'newplace') { const id = A.addPlace(A.who, $('snew').value); if (!id) return $('snew').focus(); $('sout').innerHTML = ''; stow(id); }
+    else if (s === 'newplace') { const id = A.addPlace(A.who, $('snew').value); if (!id) return $('snew').focus(); stow(id); }
+    else if (b.dataset.in !== undefined) b.dataset.in === '+' ? ask(true) : stow(b.dataset.in);
     else if (s === 'close') D.close(); else if (s === 'snap') snap();
     else if (s === 'undo' && last) { back(last); added--; last = null; $('sout').innerHTML = ''; say('Removed.'); }
     else if (s === 'more' && last) { const had = !!last.to && A.spare(last.who, last.r) > 0; last.d = Date.now(); change(last.who, last.r, 1, null, last.pl); if (last.to) { A.deckAdd(last.to, last.r, 1); A.draw(); } last.had = had; last.box = true; added++; shown(); }
@@ -228,13 +236,12 @@
     else if (s === 'energy') { const I = await index('en'); choose(I.all.filter(a => a.s.id === 'mee' && +a.c.n <= 8), 'Tap the Energy type to add one.'); }
   });
   $('swho').addEventListener('change', e => {
-    const [p, k] = e.target.value.split('|'); if (p !== A.who) A.pick(p); dk = k === '+' ? A.makeDeck(p) : k || null; A.draw(); aim();
+    const [p, k] = e.target.value.split('|'); const other = p !== A.who; if (other) { A.pick(p); ask(); } dk = k === '+' ? A.makeDeck(p) : k || null; A.draw(); aim();
     say(dk ? `Cards go into ${A.deck(dk).name} and ${A.name}'s box.` : `Now adding to ${A.name}.`);
   });
   $('splace').addEventListener('change', e => {
     if (e.target.value !== '+') return stow(e.target.value);
-    shelf(); last = null; say('What is this box or tin called?');
-    $('sout').innerHTML = '<div class="sfind"><input id="snew" type="text" maxlength="40" placeholder="Pink Pikachu tin" aria-label="Container name"><button class="b go" data-s="newplace">Save</button></div>'; $('snew').focus();
+    shelf(); ask(true);
   });
   $('slang').addEventListener('change', e => speak(e.target.value));
   D.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'snew') D.querySelector('[data-s=newplace]').click(); });

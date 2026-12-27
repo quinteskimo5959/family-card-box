@@ -22,12 +22,17 @@
       return { id: 'cn-' + col.commodityCode, code: col.commodityCode.toUpperCase() + ' CN', name: `Chinese ${col.commodityCode} ${col.name}`, date: String(col.salesDate || '').replace(/-/g, '/'), n: cards.length, t: col.commodityCode, l: 'cn', cards };
     });
   }
+  const LIST = RAW + 'ptcg_chs_infos.json', GONE = [404, 410, 451];
   let once = null;
   window.Mainland = {
     host: RAW,
+    /* is the list still there? ok, gone, or unknown when there was no clear answer */
+    check: () => fetch(LIST, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? 'ok' : GONE.includes(r.status) ? 'gone' : 'unknown').catch(() => 'unknown'),
+    saved: async () => { try { return !!await (await caches.open(BOX)).match(KEY); } catch (e) { return false; } },
     load: v => once || (once = (async () => {
       const box = await caches.open(BOX).catch(() => null), had = await box?.match(KEY); if (had) return had.json();
-      const [J, L] = await Promise.all([fetch(RAW + 'ptcg_chs_infos.json').then(r => { if (!r.ok) throw new Error('list'); return r.json(); }), fetch('data/cn-links.json?v=' + v).then(r => r.json())]);
+      const bad = (why, m) => Object.assign(new Error(m), { why });
+      const [J, L] = await Promise.all([fetch(LIST).then(async r => { if (GONE.includes(r.status)) throw bad('gone', 'list ' + r.status); if (!r.ok) throw bad('busy', 'list ' + r.status); let j; const t = await r.text(); try { j = JSON.parse(t); } catch (e) { throw bad(t.trimStart().startsWith('{') ? 'busy' : 'changed', 'not a list'); } if (!Array.isArray(j.collections) || !j.collections.some(c => c.cards?.some(x => x.details?.cardName))) throw bad('changed', 'other shape'); return j; }), fetch('data/cn-links.json?v=' + v).then(r => r.json())]);
       const S = build(J, L); await box?.put(KEY, new Response(JSON.stringify(S), { headers: { 'content-type': 'application/json' } })).catch(() => {}); return S;
     })().catch(e => { once = null; throw e; }))
   };
