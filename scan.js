@@ -49,7 +49,9 @@
     }
     g.putImageData(d, 0, 0); return c;
   }
-  const sure = ([a, b]) => !!a && (a.exact ? a.sc > 5 && (!b || a.sc - b.sc >= 2.5) : a.sc > 8 && (!b || a.sc - b.sc >= 3.5));
+  /* basic Energy printings differ only by number, so a clear number is enough */
+  const basic = c => c.s === 'E' && /^Basic \w+ Energy$/.test(c.name);
+  const sure = ([a, b]) => !!a && (a.exact && basic(a.c) && (!b || a.sc - b.sc >= 2.5) || a.exact ? a.sc > 5 && (!b || a.sc - b.sc >= 2.5) : a.sc > 8 && (!b || a.sc - b.sc >= 3.5));
   /* Chinese cards come in two scripts. Mainland cards often have no readable number, so the name and attacks decide,
      and cards from the set that was added last come first */
   let lastSet = '';
@@ -89,8 +91,14 @@
     say('Reading the card…');
     const got = await identify(src, W, H, framed), [a] = got;
     if (sure(got)) { add(a.c, a.s); return true; }
-    choose(got, got.energy ? 'That looks like basic Energy. Which type?' : got.length ? (got[0].s.l === 'cn' && got.length > 6 ? 'Tap your card. Not here? Type its name in English with the set and number, like "leafeon cbb2c 0701".' : 'Which one is it?') : 'Could not read that one. Move closer, avoid glare, or type the name.'); return false;
+    choose(got.energy ? await eight() : got, got.energy ? 'That looks like basic Energy. Which type?' : got.length ? (got[0].s.l === 'cn' && got.length > 6 ? 'Tap your card. Not here? Type its name in English with the set and number, like "leafeon cbb2c 0701".' : 'Which one is it?') : 'Could not read that one. Move closer, avoid glare, or type the name.'); return false;
   }
+
+  /* the eight Energy types, from the printing that was added last */
+  let enSet = 'mee', enFrom = 1;
+  const block = c => Math.floor((+c.n - 1) / 8) * 8 + 1;
+  const eight = async () => (await index('en')).all.filter(a => a.s.id === enSet && basic(a.c) && block(a.c) === enFrom);
+  const prints = c => basic(c) && IX.en ? ['mee', 'sve'].flatMap(i => IX.en.all.filter(a => a.s.id === i && a.c.name === c.name)) : [];
 
   /* results */
   function choose(L, text) {
@@ -107,14 +115,14 @@
     const r = { c: setCode(s), sn: s.name, n: c.n, nm: c.name, p, v: null };
     const have = (A.box(who)?.rows || []).find(x => A.key(x) === A.key(r)); if (have) r.v = have.v ?? null;
     const had = !!to && A.spare(who, r) > 0;
-    change(who, r, 1, null, pl); if (to) { A.deckAdd(to, r, 1); A.draw(); } added++; last = { who, r, c, s, d: have?.d, to, had, box: true, pl }; lastSet = s.id; shown(); if (c.tw) A.full(c).then(() => A.draw()); if (r.v === null) price(last);
+    change(who, r, 1, null, pl); if (to) { A.deckAdd(to, r, 1); A.draw(); } added++; last = { who, r, c, s, d: have?.d, to, had, box: true, pl }; lastSet = s.id; if (basic(c) && /^(mee|sve)$/.test(s.id)) { enSet = s.id; enFrom = block(c); } shown(); if (c.tw) A.full(c).then(() => A.draw()); if (r.v === null) price(last);
   }
   /* take back the last add, from the deck too */
   function back(o) { if (o.to) A.deckAdd(o.to, o.r, -1); if (o.box) change(o.who, o.r, -1, o.d, o.pl); else A.draw(); }
   function shown() {
-    const { r, c } = last, q = A.box(last.who)?.rows.find(x => A.key(x) === A.key(r))?.q || 0, F = A.fins(c, r.p);
+    const { r, c } = last, q = A.box(last.who)?.rows.find(x => A.key(x) === A.key(r))?.q || 0, F = A.fins(c, r.p), E = prints(c);
     say(last.to ? `${A.size(last.to)} of 60 cards in ${A.deck(last.to)?.name || 'the deck'}.` : `${added} added. The last one went to ${A.people().find(([i]) => i === last.who)?.[1] || 'the box'}.`);
-    $('sout').innerHTML = `<div class="got">${img(c, r.p)}<div><b>Added ${A.esc(c.name)}</b><br>${A.esc(r.c)} ${A.esc(A.num(r.n))}, ${A.esc(A.fin(c, r.p))}. You have ${q}.${last.box && A.pname(last.who, last.pl) ? `<br>Stored: <b>${A.esc(A.pname(last.who, last.pl))}</b>` : ''}${c.on ? `<br>Printed name: ${A.esc(c.on)}` : ''}</div></div>${F.length > 1 ? `<p style="margin-bottom:8px">Which version is it?</p><div class="row" role="group" aria-label="Version" style="margin-bottom:14px">${F.map((p, i) => `<button class="b fin" data-fin="${i}" aria-pressed="${p === r.p}">${A.esc(A.fin(c, p))}</button>`).join('')}</div>` : ''}<div class="row" style="margin-bottom:12px"><button class="b" data-s="undo">Undo</button><button class="b" data-s="more">Add another copy</button>${last.had && last.box ? '<button class="b" data-s="owned">Already in my box</button>' : ''}</div>${last.had && last.box ? '<p style="margin-bottom:12px">You had a spare one of these. If this is that same card, tap "Already in my box" so it is not counted twice.</p>' : ''}`;
+    $('sout').innerHTML = `<div class="got">${img(c, r.p)}<div><b>Added ${A.esc(c.name)}</b><br>${A.esc(r.c)} ${A.esc(A.num(r.n))}, ${A.esc(A.fin(c, r.p))}. You have ${q}.${last.box && A.pname(last.who, last.pl) ? `<br>Stored: <b>${A.esc(A.pname(last.who, last.pl))}</b>` : ''}${c.on ? `<br>Printed name: ${A.esc(c.on)}` : ''}</div></div>${F.length > 1 ? `<p style="margin-bottom:8px">Which version is it?</p><div class="row" role="group" aria-label="Version" style="margin-bottom:14px">${F.map((p, i) => `<button class="b fin" data-fin="${i}" aria-pressed="${p === r.p}">${A.esc(A.fin(c, p))}</button>`).join('')}</div>` : ''}${E.length > 1 ? `<p style="margin-bottom:8px">Which picture is on yours? Check the number at the bottom left.</p><div class="hits enp" style="margin-bottom:14px">${E.map((h, i) => `<button data-en="${i}" aria-pressed="${h.c === c}">${img(h.c)}${A.esc(h.s.code)} ${A.esc(A.num(h.c.n).padStart(3, '0'))}</button>`).join('')}</div>` : ''}<div class="row" style="margin-bottom:12px"><button class="b" data-s="undo">Undo</button><button class="b" data-s="more">Add another copy</button>${last.had && last.box ? '<button class="b" data-s="owned">Already in my box</button>' : ''}</div>${last.had && last.box ? '<p style="margin-bottom:12px">You had a spare one of these. If this is that same card, tap "Already in my box" so it is not counted twice.</p>' : ''}`;
   }
 
   /* Japanese cards are priced in euros on Cardmarket, so they are turned into dollars at today's rate */
@@ -233,7 +241,8 @@
     else if (s === 'more' && last) { const had = !!last.to && A.spare(last.who, last.r) > 0; last.d = Date.now(); change(last.who, last.r, 1, null, last.pl); if (last.to) { A.deckAdd(last.to, last.r, 1); A.draw(); } last.had = had; last.box = true; added++; shown(); }
     else if (s === 'owned' && last?.box) { change(last.who, last.r, -1, last.d, last.pl); last.box = false; shown(); }
     else if (b.dataset.fin && last) { const o = last, p = A.fins(o.c, o.r.p)[b.dataset.fin]; if (p !== o.r.p) { back(o); added--; add(o.c, o.s, p, o.who, o.to, o.pl); } }
-    else if (s === 'energy') { const I = await index('en'); choose(I.all.filter(a => a.s.id === 'mee' && +a.c.n <= 8), 'Tap the Energy type to add one.'); }
+    else if (b.dataset.en && last) { const o = last, h = prints(o.c)[b.dataset.en]; if (h && h.c !== o.c) { back(o); added--; add(h.c, h.s, 'Normal', o.who, o.to, o.pl); } }
+    else if (s === 'energy') choose(await eight(), 'Tap the Energy type to add one.');
   });
   $('swho').addEventListener('change', e => {
     const [p, k] = e.target.value.split('|'); const other = p !== A.who; if (other) { A.pick(p); ask(); } dk = k === '+' ? A.makeDeck(p) : k || null; A.draw(); aim();

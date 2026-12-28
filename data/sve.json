@@ -14,5 +14,13 @@
 {"n":"13","name":"Basic Psychic Energy","s":"E","t":["Basic"],"ra":"Common","img":"https://images.pokemontcg.io/sve/13_hires.png","ty":"P","fi":["Normal","Cracked Ice Reverse Holo","Reverse Holo","Regular (Player Rewards Program stamp)","Cosmos Reverse Holo (Player Rewards Program stamp)","Cosmos Reverse Holo (Professor Program stamp)"]},
 {"n":"14","name":"Basic Fighting Energy","s":"E","t":["Basic"],"ra":"Common","img":"https://images.pokemontcg.io/sve/14_hires.png","ty":"F","fi":["Normal","Cracked Ice Reverse Holo","Reverse Holo","Regular (Player Rewards Program stamp)","Cosmos Reverse Holo (Player Rewards Program stamp)","Cosmos Reverse Holo (Professor Program stamp)"]},
 {"n":"15","name":"Basic Darkness Energy","s":"E","t":["Basic"],"ra":"Common","img":"https://images.pokemontcg.io/sve/15_hires.png","ty":"D","fi":["Normal","Cracked Ice Reverse Holo","Reverse Holo","Regular (Player Rewards Program stamp)","Cosmos Reverse Holo (Player Rewards Program stamp)","Cosmos Reverse Holo (Professor Program stamp)"]},
-{"n":"16","name":"Basic Metal Energy","s":"E","t":["Basic"],"ra":"Common","img":"https://images.pokemontcg.io/sve/16_hires.png","ty":"M","fi":["Normal","Cracked Ice Reverse Holo","Reverse Holo","Regular (Player Rewards Program stamp)","Cosmos Reverse Holo (Player Rewards Program stamp)","Cosmos Reverse Holo (Professor Program stamp)"]}
+{"n":"16","name":"Basic Metal Energy","s":"E","t":["Basic"],"ra":"Common","img":"https://images.pokemontcg.io/sve/16_hires.png","ty":"M","fi":["Normal","Cracked Ice Reverse Holo","Reverse Holo","Regular (Player Rewards Program stamp)","Cosmos Reverse Holo (Player Rewards Program stamp)","Cosmos Reverse Holo (Professor Program stamp)"]},
+{"n":"17","name":"Basic Grass Energy","s":"E","t":["Basic"],"ty":"G","ra":"Common","im":{"Normal":645286},"fi":["Normal","Tinsel Reverse Holo"]},
+{"n":"18","name":"Basic Fire Energy","s":"E","t":["Basic"],"ty":"R","ra":"Common","im":{"Normal":645287},"fi":["Normal","Tinsel Reverse Holo"]},
+{"n":"19","name":"Basic Water Energy","s":"E","t":["Basic"],"ty":"W","ra":"Common","im":{"Normal":645288},"fi":["Normal","Tinsel Reverse Holo"]},
+{"n":"20","name":"Basic Lightning Energy","s":"E","t":["Basic"],"ty":"L","ra":"Common","im":{"Normal":645289},"fi":["Normal","Tinsel Reverse Holo"]},
+{"n":"21","name":"Basic Psychic Energy","s":"E","t":["Basic"],"ty":"P","ra":"Common","im":{"Normal":645301},"fi":["Normal","Tinsel Reverse Holo"]},
+{"n":"22","name":"Basic Fighting Energy","s":"E","t":["Basic"],"ty":"F","ra":"Common","im":{"Normal":645302},"fi":["Normal","Tinsel Reverse Holo"]},
+{"n":"23","name":"Basic Darkness Energy","s":"E","t":["Basic"],"ty":"D","ra":"Common","im":{"Normal":645303},"fi":["Normal","Tinsel Reverse Holo"]},
+{"n":"24","name":"Basic Metal Energy","s":"E","t":["Basic"],"ty":"M","ra":"Common","im":{"Normal":645304},"fi":["Normal","Tinsel Reverse Holo"]}
 ]

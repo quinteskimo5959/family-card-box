@@ -40,7 +40,7 @@
     out.sort((x, y) => y.sc - x.sc);
     /* basic Energy has no type name on it, so offer all eight */
     const nrg = [...top].some(w => /[ef]ner[gov]|nergy/.test(w)) || (!name && /basic[^\n]{0,12}energy/.test(norm(text)) && !(out[0]?.sc > 3));
-    if (nrg && !out[0]?.exact && !out.some(o => o.c.s === 'E' && !(o.c.t || []).includes('Basic') && words(o.c.name).every(w => top.has(w)))) {
+    if (nrg && !out[0]?.exact && !out.some(o => o.c.s === 'E' && !(o.c.t || []).includes('Basic') && words(o.c.name).length > 1 && words(o.c.name).every(w => top.has(w)))) {
       const e = ix.all.filter(a => a.s.id === 'mee' && +a.c.n <= 8).map(a => ({ c: a.c, s: a.s, sc: 0, exact: false })); e.energy = true; return e;
     }
     return out.slice(0, limit);
