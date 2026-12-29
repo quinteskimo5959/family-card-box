@@ -1,7 +1,8 @@
 /* Reads cards with the camera, adds them to the open box, and looks up prices. */
 {
   const $ = i => document.getElementById(i), A = window.App, D = $('scan'), OCR = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-  let dk = null; const spot = {}; const IX = {}, KEY = 'card-language'; let lang = 'en', reader = null, reader2 = {}, stream = null, busy = false, last = null, added = 0, hits = [];
+  let dk = null; const spot = {}; const IX = {}, KEY = 'card-language'; let lang = 'en', reader = null, reader2 = {}, stream = null, busy = false, last = null, added = 0, hits = [], pend = null, heard = '';
+  const pan = D.querySelector('.pan');
   const say = t => { $('smsg').textContent = t; };
   const img = (c, p) => { const u = A.pic(c, 1, p); return u ? `<img alt="" loading="lazy" src="${A.esc(u)}"${A.alt(c, 1, p)}>` : '<i></i>'; };
   const setCode = s => s.code || s.id.toUpperCase();
@@ -87,11 +88,13 @@
     const R = [.55, .9, .98, .985], right = [await t(R, 1000), await t(R, 800, 'dark')].join('\n');
     return CardMatch.find(I, { name, corner: corner + '\n' + right, text: await t(all, 1100) }, 12);
   }
-  async function look(src, W, H, framed) {
+  /* shows what was read; nothing goes in a box until "Add card" is tapped. quiet: a try by auto scan, which says nothing about weak guesses */
+  async function look(src, W, H, framed, quiet) {
     say('Reading the card…');
-    const got = await identify(src, W, H, framed), [a] = got;
-    if (sure(got)) { add(a.c, a.s); return true; }
-    choose(got.energy ? await eight() : got, got.energy ? 'That looks like basic Energy. Which type?' : got.length ? (got[0].s.l === 'cn' && got.length > 6 ? 'Tap your card. Not here? Type its name in English with the set and number, like "leafeon cbb2c 0701".' : 'Which one is it?') : 'Could not read that one. Move closer, avoid glare, or type the name.'); return false;
+    const got = await identify(src, W, H, framed), [a] = got, I = await index();
+    if (sure(got)) { const twin = x => x.c.name === a.c.name; offer([...new Set([a, ...got.filter(twin), ...I.all.filter(twin).slice(0, 12), ...got])].slice(0, 24), 0, true); return true; }
+    if (quiet && !got.energy && (quiet === 1 || !(a?.sc > 3.5))) return false;
+    choose(got.energy ? await eight() : got, got.energy ? 'That looks like basic Energy. Which type?' : got.length ? (got[0].s.l === 'cn' && got.length > 6 ? 'Tap your card. Not here? Type its name in English with the set and number, like "leafeon cbb2c 0701".' : 'Which one is it?') : 'Could not read that one. Move closer, avoid glare, or type the name.', true); return true;
   }
 
   /* the eight Energy types, from the printing that was added last */
@@ -101,9 +104,25 @@
   const prints = c => basic(c) && IX.en ? ['mee', 'sve'].flatMap(i => IX.en.all.filter(a => a.s.id === i && a.c.name === c.name)) : [];
 
   /* results */
-  function choose(L, text) {
-    hits = L; say(text); last = null;
-    $('sout').innerHTML = L.length ? `<div class="hits">${L.map((h, i) => `<button data-hit="${i}">${img(h.c)}${A.esc(h.c.name)}<br>${A.esc(h.s.l ? setCode(h.s) : h.s.name)} ${A.esc(h.s.l === 'cn' ? h.c.n : A.num(h.c.n))}</button>`).join('')}</div>` : '';
+  const act = (go, no) => `<div class="act">${go ? '<button class="b go" data-s="add">Add card</button>' : ''}<button class="b" data-s="no">${no}</button></div>`;
+  const wipe = () => { pend = null; pan.classList.remove('cf'); $('sout').innerHTML = ''; };
+  /* scan: the list came from a picture, so the other controls step aside until the card is picked */
+  function choose(L, text, scan) {
+    hits = L; hits.scan = scan; heard = text; say(text); last = null; pend = null; const cf = !!scan && (L.length || queue.length); pan.classList.toggle('cf', !!cf); if (cf) pan.scrollTop = 0;
+    $('sout').innerHTML = (L.length ? `<div class="hits">${L.map((h, i) => `<button data-hit="${i}">${img(h.c)}${A.esc(h.c.name)}<br>${A.esc(h.s.l ? setCode(h.s) : h.s.name)} ${A.esc(h.s.l === 'cn' ? h.c.n : A.num(h.c.n))}</button>`).join('')}</div>` : '') + (cf ? act(false, L.length ? 'Not here' : 'Next photo') : '');
+  }
+  /* asks before adding: L is every card it could be, i the one shown, p its version */
+  function offer(L, i, scan, p = 'Normal') {
+    const { c, s } = L[i], F = A.fins(c, p), E = prints(c), q = (A.box(A.who)?.rows || []).filter(x => x.c === setCode(s) && A.num(x.n) === A.num(c.n) && x.nm === c.name).reduce((t, x) => t + x.q, 0), pl = A.pname(A.who, spot[A.who] || '');
+    const at = pend && pend.L === L ? pan.scrollTop : 0; pend = { L, i, scan, p }; last = null; pan.classList.add('cf'); say('Is this your card?');
+    const O = scan ? L.map((h, k) => [h, k]).filter(([h, k]) => k !== i && !E.some(x => x.c === h.c)) : [];
+    $('sout').innerHTML = `<div class="got cfm">${img(c, p)}<div><b>${A.esc(c.name)}</b><br>${A.esc(s.name)}<br>${A.esc(setCode(s))} ${A.esc(A.num(c.n))}, ${A.esc(A.fin(c, p))}${c.on ? `<br>Printed name: ${A.esc(c.on)}` : ''}${q ? `<br>You already have ${q}.` : ''}${pl ? `<br>Goes in: <b>${A.esc(pl)}</b>` : ''}</div></div>${E.length > 1 ? `<p>Which picture is on yours? Check the number at the bottom left.</p><div class="hits enp">${E.map((h, k) => `<button data-pe="${k}" aria-pressed="${h.c === c}">${img(h.c)}${A.esc(h.s.code)} ${A.esc(A.num(h.c.n).padStart(3, '0'))}</button>`).join('')}</div>` : ''}${F.length > 1 ? `<p>Which version is it?</p><div class="vers" role="group" aria-label="Version">${F.map((v, k) => `<button class="b fin" data-pv="${k}" aria-pressed="${v === p}">${A.esc(A.fin(c, v))}</button>`).join('')}</div>` : ''}${O.length ? `<p>Not your card? Tap the right one.</p><div class="hits">${O.map(([h, k]) => `<button data-po="${k}">${img(h.c)}${A.esc(h.c.name)}<br>${A.esc(h.s.l ? setCode(h.s) : h.s.name)} ${A.esc(h.s.l === 'cn' ? h.c.n : A.num(h.c.n))}</button>`).join('')}</div>` : ''}${act(true, !scan ? 'Back' : queue.length ? 'Skip this photo' : 'Scan again')}`;
+    pan.scrollTop = at;
+  }
+  function confirm() { const { L, i, p } = pend, { c, s } = L[i]; wipe(); add(c, s, p); $('sq').value = ''; pan.scrollTop = 0; if (queue.length) next(); }
+  function refuse() {
+    const o = pend; if (o && !o.scan) return choose(hits, heard);
+    wipe(); if (queue.length) return next(); eye.again(); say(auto ? 'Hold a card still in the frame.' : 'Take another picture, or type the name.');
   }
   /* d: the date to leave on the card, used when an add is undone */
   function change(who, r, n, d, pl = '') {
@@ -121,7 +140,7 @@
   function back(o) { if (o.to) A.deckAdd(o.to, o.r, -1); if (o.box) change(o.who, o.r, -1, o.d, o.pl); else A.draw(); }
   function shown() {
     const { r, c } = last, q = A.box(last.who)?.rows.find(x => A.key(x) === A.key(r))?.q || 0, F = A.fins(c, r.p), E = prints(c);
-    say(last.to ? `${A.size(last.to)} of 60 cards in ${A.deck(last.to)?.name || 'the deck'}.` : `${added} added. The last one went to ${A.people().find(([i]) => i === last.who)?.[1] || 'the box'}.`);
+    say(last.to ? `${A.size(last.to)} of 60 cards in ${A.deck(last.to)?.name || 'the deck'}.` : `${c.name} added to ${A.people().find(([i]) => i === last.who)?.[1] || 'this person'}'s box. ${added} so far.`);
     $('sout').innerHTML = `<div class="got">${img(c, r.p)}<div><b>Added ${A.esc(c.name)}</b><br>${A.esc(r.c)} ${A.esc(A.num(r.n))}, ${A.esc(A.fin(c, r.p))}. You have ${q}.${last.box && A.pname(last.who, last.pl) ? `<br>Stored: <b>${A.esc(A.pname(last.who, last.pl))}</b>` : ''}${c.on ? `<br>Printed name: ${A.esc(c.on)}` : ''}</div></div>${F.length > 1 ? `<p style="margin-bottom:8px">Which version is it?</p><div class="row" role="group" aria-label="Version" style="margin-bottom:14px">${F.map((p, i) => `<button class="b fin" data-fin="${i}" aria-pressed="${p === r.p}">${A.esc(A.fin(c, p))}</button>`).join('')}</div>` : ''}${E.length > 1 ? `<p style="margin-bottom:8px">Which picture is on yours? Check the number at the bottom left.</p><div class="hits enp" style="margin-bottom:14px">${E.map((h, i) => `<button data-en="${i}" aria-pressed="${h.c === c}">${img(h.c)}${A.esc(h.s.code)} ${A.esc(A.num(h.c.n).padStart(3, '0'))}</button>`).join('')}</div>` : ''}<div class="row" style="margin-bottom:12px"><button class="b" data-s="undo">Undo</button><button class="b" data-s="more">Add another copy</button>${last.had && last.box ? '<button class="b" data-s="owned">Already in my box</button>' : ''}</div>${last.had && last.box ? '<p style="margin-bottom:12px">You had a spare one of these. If this is that same card, tap "Already in my box" so it is not counted twice.</p>' : ''}`;
   }
 
@@ -174,30 +193,76 @@
 
   /* camera */
   async function camera() {
-    const no = t => { $('cmsg').textContent = t; $('cmsg').hidden = false; $('guide').hidden = true; $('snap').disabled = true; };
-    $('cmsg').hidden = true; $('guide').hidden = false; $('snap').disabled = false;
-    if (!navigator.mediaDevices?.getUserMedia) return no('This browser cannot open the camera here. Use Choose photos.');
+    const no = t => { $('cmsg').textContent = t; $('cmsg').hidden = false; $('guide').hidden = true; $('sauto').hidden = true; $('snap').disabled = true; };
+    $('cmsg').hidden = true; $('guide').hidden = false; $('sauto').hidden = false; $('snap').disabled = false;
+    if (!navigator.mediaDevices?.getUserMedia) return no('This browser cannot open the camera here. Use Photos.');
     try {
       const st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } } });
       if (!D.open) return st.getTracks().forEach(t => t.stop());
       stream = st; $('vid').srcObject = st; await $('vid').play().catch(() => {});
-    } catch (e) { no(e.name === 'NotAllowedError' ? 'Camera access is off. Allow it in Settings, or use Choose photos.' : 'No camera found. Use Choose photos.'); }
+    } catch (e) { no(e.name === 'NotAllowedError' ? 'Camera access is off. Allow it in Settings, or use Photos.' : 'No camera found. Use Photos.'); }
   }
   function stop() { stream?.getTracks().forEach(t => t.stop()); stream = null; $('vid').srcObject = null; }
-  function frame() {
+  function frame(w) {
     const v = $('vid'), b = v.getBoundingClientRect(), g = $('guide').getBoundingClientRect(), k = Math.max(b.width / v.videoWidth, b.height / v.videoHeight);
     const ox = (v.videoWidth * k - b.width) / 2, oy = (v.videoHeight * k - b.height) / 2, c = document.createElement('canvas');
-    c.width = Math.round(g.width / k); c.height = Math.round(g.height / k);
-    c.getContext('2d').drawImage(v, (g.left - b.left + ox) / k, (g.top - b.top + oy) / k, c.width, c.height, 0, 0, c.width, c.height); return c;
+    c.width = w || Math.round(g.width / k); c.height = w ? Math.round(w * g.height / g.width) : Math.round(g.height / k);
+    c.getContext('2d', { willReadFrequently: !!w }).drawImage(v, (g.left - b.left + ox) / k, (g.top - b.top + oy) / k, g.width / k, g.height / k, 0, 0, c.width, c.height); return c;
   }
   const work = async f => { if (busy) return; busy = true; $('snap').disabled = true; try { await f(); } catch (e) { say('The card reader could not start. Check your internet connection and try again.'); } finally { busy = false; $('snap').disabled = !stream; } };
-  const snap = () => { $('sask').hidden = true; if ($('vid').videoWidth) { const c = frame(); $('sout').innerHTML = ''; work(() => look(c, c.width, c.height, true)); } };
+  const snap = () => { $('sask').hidden = true; if ($('vid').videoWidth) { const c = frame(); wipe(); eye.seen(); work(() => look(c, c.width, c.height, true)); } };
+
+  /* auto scan: watches the frame and takes the picture once a card is held still and in focus.
+     It waits for the card to change before the next one, so one card is not read over and over. */
+  let auto = false, timer = 0; const AUTO = 'auto-scan', W0 = 24, H0 = 33;
+  const eye = (() => {
+    let prev = null, now = null, ref = null, still = 0, tries = 0, S = [];
+    const avg = a => a.reduce((t, v) => t + v, 0) / a.length;
+    /* a tiny grey copy, so noise and small hand shakes do not matter; evened out so a light change does not either */
+    function small(G, w, h) {
+      const t = new Float32Array(W0 * H0), n = new Float32Array(W0 * H0);
+      for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) { const i = (y * H0 / h | 0) * W0 + (x * W0 / w | 0); t[i] += G[y * w + x]; n[i]++; }
+      for (let i = 0; i < t.length; i++) t[i] /= n[i] || 1; const m = avg(t); return t.map(v => v - m);
+    }
+    const like = (a, b) => { let x = 0, y = 0, z = 0; for (let i = 0; i < a.length; i++) { x += a[i] * b[i]; y += a[i] * a[i]; z += b[i] * b[i]; } return x / Math.sqrt(y * z || 1); };
+    /* fine detail compared with broad detail: high when in focus, low when blurry, whatever the card */
+    function sharp(G, w, h) {
+      let a = 0, b = 0;
+      for (let y = 2; y < h - 2; y += 2) for (let x = 2; x < w - 2; x++) { const i = y * w + x; a += Math.abs(2 * G[i] - G[i - 1] - G[i + 1]); b += Math.abs(G[i + 2] - G[i - 2]); }
+      return a / (b || 1);
+    }
+    function measure() {
+      const c = frame(420), w = c.width, h = c.height, p = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data, G = new Float32Array(w * h);
+      for (let i = 0; i < G.length; i++) G[i] = (p[i * 4] * 77 + p[i * 4 + 1] * 150 + p[i * 4 + 2] * 29) >> 8;
+      const t = small(G, w, h); return { t, s: sharp(G, w, h), move: prev ? avg(t.map((v, i) => Math.abs(v - prev[i]))) : 99, bold: avg(t.map(Math.abs)) };
+    }
+    function tick() {
+      if (!D.open || !auto || busy || document.hidden || !$('vid').videoWidth) return;
+      const m = measure(); prev = now = m.t; eye.last = m;
+      if (ref && like(m.t, ref) < .75) { ref = null; tries = 0; S = []; }
+      if (pan.classList.contains('cf') || !$('sask').hidden || queue.length || $('sq').value || $('sout').querySelector('[data-hit]') || document.activeElement === $('sq') || ref) { still = 0; return; }
+      still = m.move < 5 ? still + 1 : Math.min(still, 0); S.push(m.s); if (S.length > 4) S.shift();
+      if (still < 3 || m.bold < 8 || m.s < .3 || m.s < .93 * Math.max(...S)) return;
+      const at = m.t, c = frame(); still = 0; $('guide').classList.add('on');
+      work(async () => {
+        const ok = await look(c, c.width, c.height, true, ++tries); $('guide').classList.remove('on');
+        if (ok || tries > 1) { ref = at; tries = 0; if (!ok) say('Could not read that. Move closer, avoid glare, or tap Take picture.'); } else say('Hold the card still.');
+      }).finally(() => $('guide').classList.remove('on'));
+    }
+    return { tick, again() { ref = null; tries = 0; still = -4; S = []; }, seen() { ref = now; tries = 0; } };
+  })();
+  function watch(on, tell) {
+    auto = on; $('sauto').setAttribute('aria-pressed', on); clearInterval(timer); eye.again();
+    if (on && D.open) timer = setInterval(eye.tick, 250);
+    if (tell) { try { localStorage.setItem(AUTO, on ? '1' : ''); } catch (e) {} say(on ? ($('sask').hidden ? 'Auto scan is on. Fill the frame with one card and hold still.' : 'Auto scan is on. Pick a container below to start.') : 'Auto scan is off. Tap Take picture for each card.'); }
+  }
+  const wasAuto = () => { try { return !!localStorage.getItem(AUTO); } catch (e) { return false; } };
   let queue = [];
-  const next = () => work(async () => { while (queue.length) { const f = queue.shift(); let b; try { b = await createImageBitmap(f); } catch (e) { say('That picture could not be opened.'); continue; } if (!await look(b, b.width, b.height, false)) break; } });
+  const next = () => work(async () => { while (queue.length) { const f = queue.shift(); let b; try { b = await createImageBitmap(f); } catch (e) { say('That picture could not be opened.'); continue; } await look(b, b.width, b.height, false); break; } });
 
   function tongue() { $('slang').value = lang; }
   async function speak(g) {
-    if (g === 'zh' && !A.cnReady()) delete IX.zh; lang = g; tongue(); try { localStorage.setItem(KEY, g); } catch (e) {} $('sout').innerHTML = ''; last = null; const L = { en: 'English', ja: 'Japanese', zh: 'Chinese' }[g]; say(`Getting ready for ${L} cards…${g === 'zh' ? ' The first time takes a minute.' : ''}`);
+    if (g === 'zh' && !A.cnReady()) delete IX.zh; lang = g; tongue(); try { localStorage.setItem(KEY, g); } catch (e) {} wipe(); last = null; const L = { en: 'English', ja: 'Japanese', zh: 'Chinese' }[g]; say(`Getting ready for ${L} cards…${g === 'zh' ? ' The first time takes a minute.' : ''}`);
     try { await index(g); await (g === 'en' ? ready() : ready2(g)); if (lang === g) { say(`Ready for ${L} cards.`); if ($('sq').value) type(); } } catch (e) { if (lang === g) say('Could not load those cards. Check your internet connection and try again.'); }
   }
   try { const g = localStorage.getItem(KEY); if (g === 'ja' || g === 'zh') lang = g; } catch (e) {}
@@ -222,18 +287,24 @@
   }
   function stow(id) { $('sask').hidden = true; spot[A.who] = id; shelf(); say(id ? `Every card you scan now goes in ${A.pname(A.who, id)}.` : 'These cards will have no container.'); }
   async function open(to = null) {
-    added = 0; queue = []; last = null; $('sout').innerHTML = ''; $('sq').value = ''; D.showModal(); dk = to; aim(); say(dk ? 'Cards go into this deck and the box. Fill the frame with one card.' : 'Fill the frame with one card and hold still.');
-    ask(); camera(); tongue(); try { await index(); await ready(); if (lang !== 'en') await ready2(lang); } catch (e) { if (D.open) { say('The card reader could not load. You can still type a name.'); } }
+    added = 0; queue = []; last = null; wipe(); $('sq').value = ''; D.showModal(); dk = to; aim(); say(dk ? 'Cards go into this deck and the box. Fill the frame with one card.' : 'Fill the frame with one card and hold still.');
+    ask(); camera(); tongue(); watch(wasAuto()); if (auto) say('Auto scan is on. Pick a container below to start.'); try { await index(); await ready(); if (lang !== 'en') await ready2(lang); } catch (e) { if (D.open) { say('The card reader could not load. You can still type a name.'); } }
   }
   async function type() {
     const q = $('sq').value.trim().toLowerCase(); if (q.length < 2) return; const I = await index();
     const w = q.split(/\s+/), L = I.all.filter(a => { const t = `${a.c.name} ${a.c.on || ''} ${setCode(a.s)} ${CardMatch.num(a.c.n)} ${a.s.name}`.toLowerCase(), T = t.split(/\s+/); return w.every(x => /^\d+(\/\d+)?$/.test(x) ? T.includes(CardMatch.num(x.split('/')[0])) : t.includes(x)); }).slice(0, 40);
-    choose(L, L.length ? 'Tap the card to add it.' : 'No card matches that.');
+    choose(L, L.length ? 'Tap your card.' : 'No card matches that.');
   }
-  D.addEventListener('close', () => { stop(); queue = []; });
+  D.addEventListener('close', () => { stop(); queue = []; wipe(); clearInterval(timer); });
   D.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const s = b.dataset.s;
-    if (b.dataset.hit) { const h = hits[b.dataset.hit]; add(h.c, h.s); $('sq').value = ''; if (queue.length) next(); }
+    if (b.dataset.hit) { $('sask').hidden = $('sask').hidden || !!hits.scan; offer(hits, +b.dataset.hit, hits.scan); }
+    else if (pend && s === 'add') confirm();
+    else if (s === 'no') refuse();
+    else if (pend && b.dataset.pv) offer(pend.L, pend.i, pend.scan, A.fins(pend.L[pend.i].c, pend.p)[b.dataset.pv]);
+    else if (pend && b.dataset.po) offer(pend.L, +b.dataset.po, pend.scan);
+    else if (pend && b.dataset.pe) { const h = prints(pend.L[pend.i].c)[b.dataset.pe]; let L = pend.L, i = L.findIndex(x => x.c === h.c); if (i < 0) { L = [...L, h]; i = L.length - 1; } offer(L, i, pend.scan); }
+    else if (s === 'auto') watch(!auto, true);
     else if (s === 'newplace') { const id = A.addPlace(A.who, $('snew').value); if (!id) return $('snew').focus(); stow(id); }
     else if (b.dataset.in !== undefined) b.dataset.in === '+' ? ask(true) : stow(b.dataset.in);
     else if (s === 'close') D.close(); else if (s === 'snap') snap();
@@ -246,7 +317,7 @@
   });
   $('swho').addEventListener('change', e => {
     const [p, k] = e.target.value.split('|'); const other = p !== A.who; if (other) { A.pick(p); ask(); } dk = k === '+' ? A.makeDeck(p) : k || null; A.draw(); aim();
-    say(dk ? `Cards go into ${A.deck(dk).name} and ${A.name}'s box.` : `Now adding to ${A.name}.`);
+    if (pend) offer(pend.L, pend.i, pend.scan, pend.p); else say(dk ? `Cards go into ${A.deck(dk).name} and ${A.name}'s box.` : `Now adding to ${A.name}.`);
   });
   $('splace').addEventListener('change', e => {
     if (e.target.value !== '+') return stow(e.target.value);
@@ -255,6 +326,6 @@
   $('slang').addEventListener('change', e => speak(e.target.value));
   D.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'snew') D.querySelector('[data-s=newplace]').click(); });
   $('sq').addEventListener('input', type);
-  $('sfile').addEventListener('change', e => { queue.push(...e.target.files); e.target.value = ''; $('sout').innerHTML = ''; next(); });
-  window.Scan = { open, prices, identify, sure, price: (who, r) => price({ who, r }) };
+  $('sfile').addEventListener('change', e => { queue.push(...e.target.files); e.target.value = ''; wipe(); next(); });
+  window.Scan = { eye, open, prices, identify, sure, price: (who, r) => price({ who, r }) };
 }
