@@ -1,7 +1,9 @@
 /* Reads cards with the camera, adds them to the open box, and looks up prices. */
 {
   const $ = i => document.getElementById(i), A = window.App, D = $('scan'), OCR = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-  let dk = null; const spot = {}; const IX = {}, KEY = 'card-language'; let lang = 'en', reader = null, reader2 = {}, stream = null, busy = false, last = null, added = 0, hits = [], pend = null, heard = '';
+  let dk = null; const spot = {}; const IX = {}, KEY = 'card-language'; let lang = 'en', reader = null, reader2 = {}, stream = null, busy = false, last = null, added = 0, hits = [], pend = null, heard = '', tally = {};
+  /* copies added since the scanner was opened, for each person, card and version */
+  const tick1 = (who, r, n) => { const k = who + '|' + A.key(r); tally[k] = (tally[k] || 0) + n; }, since = (who, r) => tally[who + '|' + A.key(r)] || 0;
   const pan = D.querySelector('.pan');
   const say = t => { $('smsg').textContent = t; };
   const img = (c, p) => { const u = A.pic(c, 1, p); return u ? `<img alt="" loading="lazy" src="${A.esc(u)}"${A.alt(c, 1, p)}>` : '<i></i>'; };
@@ -111,12 +113,17 @@
     hits = L; hits.scan = scan; heard = text; say(text); last = null; pend = null; const cf = !!scan && (L.length || queue.length); pan.classList.toggle('cf', !!cf); if (cf) pan.scrollTop = 0;
     $('sout').innerHTML = (L.length ? `<div class="hits">${L.map((h, i) => `<button data-hit="${i}">${img(h.c)}${A.esc(h.c.name)}<br>${A.esc(h.s.l ? setCode(h.s) : h.s.name)} ${A.esc(h.s.l === 'cn' ? h.c.n : A.num(h.c.n))}</button>`).join('')}</div>` : '') + (cf ? act(false, L.length ? 'Not here' : 'Next photo') : '');
   }
+  /* every copy of one card in a person's box, whatever its version */
+  function copies(who, c, s) {
+    const own = (A.box(who)?.rows || []).filter(x => x.c === setCode(s) && A.num(x.n) === A.num(c.n) && x.nm === c.name), sum = f => own.reduce((t, x) => t + f(x), 0);
+    return { own, q: sum(x => x.q), fresh: sum(x => since(who, x)), mix: ` (${own.map(x => `${x.q} ${A.esc(A.fin(c, x.p))}`).join(', ')})` };
+  }
   /* asks before adding: L is every card it could be, i the one shown, p its version */
   function offer(L, i, scan, p = 'Normal') {
-    const { c, s } = L[i], F = A.fins(c, p), E = prints(c), q = (A.box(A.who)?.rows || []).filter(x => x.c === setCode(s) && A.num(x.n) === A.num(c.n) && x.nm === c.name).reduce((t, x) => t + x.q, 0), pl = A.pname(A.who, spot[A.who] || '');
+    const { c, s } = L[i], F = A.fins(c, p), E = prints(c), { own, q, fresh, mix } = copies(A.who, c, s), pl = A.pname(A.who, spot[A.who] || '');
     const at = pend && pend.L === L ? pan.scrollTop : 0; pend = { L, i, scan, p }; last = null; pan.classList.add('cf'); say('Is this your card?');
     const O = scan ? L.map((h, k) => [h, k]).filter(([h, k]) => k !== i && !E.some(x => x.c === h.c)) : [];
-    $('sout').innerHTML = `<div class="got cfm">${img(c, p)}<div><b>${A.esc(c.name)}</b><br>${A.esc(s.name)}<br>${A.esc(setCode(s))} ${A.esc(A.num(c.n))}, ${A.esc(A.fin(c, p))}${c.on ? `<br>Printed name: ${A.esc(c.on)}` : ''}${q ? `<br>You already have ${q}.` : ''}${pl ? `<br>Goes in: <b>${A.esc(pl)}</b>` : ''}</div></div>${E.length > 1 ? `<p>Which picture is on yours? Check the number at the bottom left.</p><div class="hits enp">${E.map((h, k) => `<button data-pe="${k}" aria-pressed="${h.c === c}">${img(h.c)}${A.esc(h.s.code)} ${A.esc(A.num(h.c.n).padStart(3, '0'))}</button>`).join('')}</div>` : ''}${F.length > 1 ? `<p>Which version is it?</p><div class="vers" role="group" aria-label="Version">${F.map((v, k) => `<button class="b fin" data-pv="${k}" aria-pressed="${v === p}">${A.esc(A.fin(c, v))}</button>`).join('')}</div>` : ''}${O.length ? `<p>Not your card? Tap the right one.</p><div class="hits">${O.map(([h, k]) => `<button data-po="${k}">${img(h.c)}${A.esc(h.c.name)}<br>${A.esc(h.s.l ? setCode(h.s) : h.s.name)} ${A.esc(h.s.l === 'cn' ? h.c.n : A.num(h.c.n))}</button>`).join('')}</div>` : ''}${act(true, !scan ? 'Back' : queue.length ? 'Skip this photo' : 'Scan again')}`;
+    $('sout').innerHTML = `<div class="got cfm">${img(c, p)}<div><b>${A.esc(c.name)}</b><br>${A.esc(s.name)}<br>${A.esc(setCode(s))} ${A.esc(A.num(c.n))}, ${A.esc(A.fin(c, p))}${c.on ? `<br>Printed name: ${A.esc(c.on)}` : ''}<br>${q ? `You have <b>${q}</b> now${own.length > 1 || own[0].p !== p ? mix : ''}.${fresh ? ` Added this time: <b>${fresh}</b>.` : ''}` : 'You do not have this one yet.'}${pl ? `<br>Goes in: <b>${A.esc(pl)}</b>` : ''}</div></div>${E.length > 1 ? `<p>Which picture is on yours? Check the number at the bottom left.</p><div class="hits enp">${E.map((h, k) => `<button data-pe="${k}" aria-pressed="${h.c === c}">${img(h.c)}${A.esc(h.s.code)} ${A.esc(A.num(h.c.n).padStart(3, '0'))}</button>`).join('')}</div>` : ''}${F.length > 1 ? `<p>Which version is it?</p><div class="vers" role="group" aria-label="Version">${F.map((v, k) => `<button class="b fin" data-pv="${k}" aria-pressed="${v === p}">${A.esc(A.fin(c, v))}</button>`).join('')}</div>` : ''}${O.length ? `<p>Not your card? Tap the right one.</p><div class="hits">${O.map(([h, k]) => `<button data-po="${k}">${img(h.c)}${A.esc(h.c.name)}<br>${A.esc(h.s.l ? setCode(h.s) : h.s.name)} ${A.esc(h.s.l === 'cn' ? h.c.n : A.num(h.c.n))}</button>`).join('')}</div>` : ''}${act(true, !scan ? 'Back' : queue.length ? 'Skip this photo' : 'Scan again')}`;
     pan.scrollTop = at;
   }
   function confirm() { const { L, i, p } = pend, { c, s } = L[i]; wipe(); add(c, s, p); $('sq').value = ''; pan.scrollTop = 0; if (queue.length) next(); }
@@ -134,14 +141,14 @@
     const r = { c: setCode(s), sn: s.name, n: c.n, nm: c.name, p, v: null };
     const have = (A.box(who)?.rows || []).find(x => A.key(x) === A.key(r)); if (have) r.v = have.v ?? null;
     const had = !!to && A.spare(who, r) > 0;
-    change(who, r, 1, null, pl); if (to) { A.deckAdd(to, r, 1); A.draw(); } added++; last = { who, r, c, s, d: have?.d, to, had, box: true, pl }; lastSet = s.id; if (basic(c) && /^(mee|sve)$/.test(s.id)) { enSet = s.id; enFrom = block(c); } shown(); if (c.tw) A.full(c).then(() => A.draw()); if (r.v === null) price(last);
+    change(who, r, 1, null, pl); tick1(who, r, 1); if (to) { A.deckAdd(to, r, 1); A.draw(); } added++; last = { who, r, c, s, d: have?.d, to, had, box: true, pl }; lastSet = s.id; if (basic(c) && /^(mee|sve)$/.test(s.id)) { enSet = s.id; enFrom = block(c); } shown(); if (c.tw) A.full(c).then(() => A.draw()); if (r.v === null) price(last);
   }
   /* take back the last add, from the deck too */
-  function back(o) { if (o.to) A.deckAdd(o.to, o.r, -1); if (o.box) change(o.who, o.r, -1, o.d, o.pl); else A.draw(); }
+  function back(o) { if (o.to) A.deckAdd(o.to, o.r, -1); if (o.box) { change(o.who, o.r, -1, o.d, o.pl); tick1(o.who, o.r, -1); } else A.draw(); }
   function shown() {
-    const { r, c } = last, q = A.box(last.who)?.rows.find(x => A.key(x) === A.key(r))?.q || 0, F = A.fins(c, r.p), E = prints(c);
-    say(last.to ? `${A.size(last.to)} of 60 cards in ${A.deck(last.to)?.name || 'the deck'}.` : `${c.name} added to ${A.people().find(([i]) => i === last.who)?.[1] || 'this person'}'s box. ${added} so far.`);
-    $('sout').innerHTML = `<div class="got">${img(c, r.p)}<div><b>Added ${A.esc(c.name)}</b><br>${A.esc(r.c)} ${A.esc(A.num(r.n))}, ${A.esc(A.fin(c, r.p))}. You have ${q}.${last.box && A.pname(last.who, last.pl) ? `<br>Stored: <b>${A.esc(A.pname(last.who, last.pl))}</b>` : ''}${c.on ? `<br>Printed name: ${A.esc(c.on)}` : ''}</div></div>${F.length > 1 ? `<p style="margin-bottom:8px">Which version is it?</p><div class="row" role="group" aria-label="Version" style="margin-bottom:14px">${F.map((p, i) => `<button class="b fin" data-fin="${i}" aria-pressed="${p === r.p}">${A.esc(A.fin(c, p))}</button>`).join('')}</div>` : ''}${E.length > 1 ? `<p style="margin-bottom:8px">Which picture is on yours? Check the number at the bottom left.</p><div class="hits enp" style="margin-bottom:14px">${E.map((h, i) => `<button data-en="${i}" aria-pressed="${h.c === c}">${img(h.c)}${A.esc(h.s.code)} ${A.esc(A.num(h.c.n).padStart(3, '0'))}</button>`).join('')}</div>` : ''}<div class="row" style="margin-bottom:12px"><button class="b" data-s="undo">Undo</button><button class="b" data-s="more">Add another copy</button>${last.had && last.box ? '<button class="b" data-s="owned">Already in my box</button>' : ''}</div>${last.had && last.box ? '<p style="margin-bottom:12px">You had a spare one of these. If this is that same card, tap "Already in my box" so it is not counted twice.</p>' : ''}`;
+    const { r, c } = last, { own, q, fresh: n, mix } = copies(last.who, c, last.s), F = A.fins(c, r.p), E = prints(c);
+    say(last.to ? `${A.size(last.to)} of 60 cards in ${A.deck(last.to)?.name || 'the deck'}.` : `${c.name} added to ${A.people().find(([i]) => i === last.who)?.[1] || 'this person'}'s box. Added: ${n}. Total: ${q}.`);
+    $('sout').innerHTML = `<div class="got">${img(c, r.p)}<div><b>Added ${A.esc(c.name)}</b><br>${A.esc(r.c)} ${A.esc(A.num(r.n))}, ${A.esc(A.fin(c, r.p))}<br>Added this time: <b>${n}</b>. You now have <b>${q}</b>${own.length > 1 ? mix : ''}.${last.box && A.pname(last.who, last.pl) ? `<br>Stored: <b>${A.esc(A.pname(last.who, last.pl))}</b>` : ''}${c.on ? `<br>Printed name: ${A.esc(c.on)}` : ''}</div></div><div class="row" style="margin-bottom:12px"><button class="b" data-s="undo">Undo</button><button class="b" data-s="more">Add another copy</button>${last.had && last.box ? '<button class="b" data-s="owned">Already in my box</button>' : ''}</div>${last.had && last.box ? '<p style="margin-bottom:12px">You had a spare one of these. If this is that same card, tap "Already in my box" so it is not counted twice.</p>' : ''}${F.length > 1 ? `<p style="margin-bottom:8px">Which version is it?</p><div class="row" role="group" aria-label="Version" style="margin-bottom:14px">${F.map((p, i) => `<button class="b fin" data-fin="${i}" aria-pressed="${p === r.p}">${A.esc(A.fin(c, p))}</button>`).join('')}</div>` : ''}${E.length > 1 ? `<p style="margin-bottom:8px">Which picture is on yours? Check the number at the bottom left.</p><div class="hits enp" style="margin-bottom:14px">${E.map((h, i) => `<button data-en="${i}" aria-pressed="${h.c === c}">${img(h.c)}${A.esc(h.s.code)} ${A.esc(A.num(h.c.n).padStart(3, '0'))}</button>`).join('')}</div>` : ''}`;
   }
 
   /* Japanese cards are priced in euros on Cardmarket, so they are turned into dollars at today's rate */
@@ -287,7 +294,7 @@
   }
   function stow(id) { $('sask').hidden = true; spot[A.who] = id; shelf(); say(id ? `Every card you scan now goes in ${A.pname(A.who, id)}.` : 'These cards will have no container.'); }
   async function open(to = null) {
-    added = 0; queue = []; last = null; wipe(); $('sq').value = ''; D.showModal(); dk = to; aim(); say(dk ? 'Cards go into this deck and the box. Fill the frame with one card.' : 'Fill the frame with one card and hold still.');
+    added = 0; tally = {}; queue = []; last = null; wipe(); $('sq').value = ''; D.showModal(); dk = to; aim(); say(dk ? 'Cards go into this deck and the box. Fill the frame with one card.' : 'Fill the frame with one card and hold still.');
     ask(); camera(); tongue(); watch(wasAuto()); if (auto) say('Auto scan is on. Pick a container below to start.'); try { await index(); await ready(); if (lang !== 'en') await ready2(lang); } catch (e) { if (D.open) { say('The card reader could not load. You can still type a name.'); } }
   }
   async function type() {
@@ -309,8 +316,8 @@
     else if (b.dataset.in !== undefined) b.dataset.in === '+' ? ask(true) : stow(b.dataset.in);
     else if (s === 'close') D.close(); else if (s === 'snap') snap();
     else if (s === 'undo' && last) { back(last); added--; last = null; $('sout').innerHTML = ''; say('Removed.'); }
-    else if (s === 'more' && last) { const had = !!last.to && A.spare(last.who, last.r) > 0; last.d = Date.now(); change(last.who, last.r, 1, null, last.pl); if (last.to) { A.deckAdd(last.to, last.r, 1); A.draw(); } last.had = had; last.box = true; added++; shown(); }
-    else if (s === 'owned' && last?.box) { change(last.who, last.r, -1, last.d, last.pl); last.box = false; shown(); }
+    else if (s === 'more' && last) { const had = !!last.to && A.spare(last.who, last.r) > 0; last.d = Date.now(); change(last.who, last.r, 1, null, last.pl); tick1(last.who, last.r, 1); if (last.to) { A.deckAdd(last.to, last.r, 1); A.draw(); } last.had = had; last.box = true; added++; shown(); }
+    else if (s === 'owned' && last?.box) { change(last.who, last.r, -1, last.d, last.pl); tick1(last.who, last.r, -1); last.box = false; shown(); }
     else if (b.dataset.fin && last) { const o = last, p = A.fins(o.c, o.r.p)[b.dataset.fin]; if (p !== o.r.p) { back(o); added--; add(o.c, o.s, p, o.who, o.to, o.pl); } }
     else if (b.dataset.en && last) { const o = last, h = prints(o.c)[b.dataset.en]; if (h && h.c !== o.c) { back(o); added--; add(h.c, h.s, 'Normal', o.who, o.to, o.pl); } }
     else if (s === 'energy') choose(await eight(), 'Tap the Energy type to add one.');
